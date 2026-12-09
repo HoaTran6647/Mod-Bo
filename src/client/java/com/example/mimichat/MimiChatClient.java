@@ -201,7 +201,7 @@ public final class MimiChatClient implements ClientModInitializer {
     }
 
     
-    }
+    
 
     private static String pickRandom(List<String> list) {
         if (list.isEmpty()) return "Ừm, mình nghe đây!";
