@@ -22,10 +22,9 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class MimiChatClient implements ClientModInitializer {
     private static final double RANGE = 24.0;
-    private static final Map<String, List<String>> TOPIC_BANK = new HashMap<>();
-    private static final List<String> ALL_DIALOGUES = new ArrayList<>();
+    private static final List<String> LORE_DIALOGUES = new ArrayList<>();
     private static final Set<String> STOP_WORDS = Set.of(
-            "di", "khong", "ko", "ban", "toi", "minh", "cau", "oi", "nay", "nha", "nhe", "ve", "cho", "la", "co", "gi", "sao", "the", "vay", "duoc", "roi", "qua", "lam"
+            "di", "khong", "ko", "ban", "toi", "minh", "cau", "oi", "nay", "nha", "nhe", "ve", "cho", "la", "co", "gi", "sao", "the", "vay", "duoc", "roi", "qua", "lam", "vo", "vao"
     );
 
     @Override
@@ -35,25 +34,17 @@ public final class MimiChatClient implements ClientModInitializer {
     }
 
     private static void loadFromResourcePack(MinecraftClient client) {
-        TOPIC_BANK.clear();
-        ALL_DIALOGUES.clear();
+        LORE_DIALOGUES.clear();
         Set<String> uniqueAll = new LinkedHashSet<>();
         ResourceManager manager = client.getResourceManager();
 
         Map<Identifier, Resource> mdFiles = manager.findResources("lines", id -> id.getNamespace().equals("mcfriend") && id.getPath().endsWith(".md"));
-        for (Map.Entry<Identifier, Resource> entry : mdFiles.entrySet()) {
-            String path = entry.getKey().getPath();
-            String fileName = path.substring(path.lastIndexOf('/') + 1, path.length() - 3);
-            List<String> fileLines = TOPIC_BANK.computeIfAbsent(fileName, k -> new ArrayList<>());
-
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(entry.getValue().getInputStream(), StandardCharsets.UTF_8))) {
+        for (Resource res : mdFiles.values()) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(res.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     String clean = cleanDialogueLine(line);
-                    if (clean.length() >= 4) {
-                        fileLines.add(clean);
-                        uniqueAll.add(clean);
-                    }
+                    if (clean.length() >= 6) uniqueAll.add(clean);
                 }
             } catch (Exception ignored) {}
         }
@@ -61,13 +52,11 @@ public final class MimiChatClient implements ClientModInitializer {
         Optional<Resource> jsonRes = manager.getResource(Identifier.of("borya_colors", "dialogue/vi_vn.json"));
         jsonRes.ifPresent(res -> {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(res.getInputStream(), StandardCharsets.UTF_8))) {
-                JsonElement root = JsonParser.parseReader(reader);
-                List<String> jsonLines = TOPIC_BANK.computeIfAbsent("borya_general", k -> new ArrayList<>());
-                extractJsonStrings(root, jsonLines, uniqueAll);
+                extractJsonStrings(JsonParser.parseReader(reader), uniqueAll);
             } catch (Exception ignored) {}
         });
 
-        ALL_DIALOGUES.addAll(uniqueAll);
+        LORE_DIALOGUES.addAll(uniqueAll);
     }
 
     private static String cleanDialogueLine(String raw) {
@@ -76,23 +65,18 @@ public final class MimiChatClient implements ClientModInitializer {
                       .replaceAll("<[^>]*>", "")
                       .replaceAll("\\s+", " ")
                       .trim();
-        if (s.startsWith("```") || s.startsWith("---") || s.matches(".*[а-яА-ЯёЁ]+.*")) {
-            return "";
-        }
+        if (s.startsWith("```") || s.startsWith("---") || s.matches(".*[а-яА-ЯёЁ]+.*")) return "";
         return s;
     }
 
-    private static void extractJsonStrings(JsonElement el, List<String> topicList, Set<String> uniqueAll) {
+    private static void extractJsonStrings(JsonElement el, Set<String> uniqueAll) {
         if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
             String clean = cleanDialogueLine(el.getAsString());
-            if (clean.length() >= 4) {
-                topicList.add(clean);
-                uniqueAll.add(clean);
-            }
+            if (clean.length() >= 6) uniqueAll.add(clean);
         } else if (el.isJsonArray()) {
-            for (JsonElement item : el.getAsJsonArray()) extractJsonStrings(item, topicList, uniqueAll);
+            for (JsonElement item : el.getAsJsonArray()) extractJsonStrings(item, uniqueAll);
         } else if (el.isJsonObject()) {
-            for (var entry : el.getAsJsonObject().entrySet()) extractJsonStrings(entry.getValue(), topicList, uniqueAll);
+            for (var entry : el.getAsJsonObject().entrySet()) extractJsonStrings(entry.getValue(), uniqueAll);
         }
     }
 
@@ -106,14 +90,12 @@ public final class MimiChatClient implements ClientModInitializer {
         Optional<Entity> target = findAddressedCompanion(client, trimmed);
         if (target.isEmpty()) return true;
 
-        if (ALL_DIALOGUES.isEmpty()) {
-            loadFromResourcePack(client);
-        }
+        if (LORE_DIALOGUES.isEmpty()) loadFromResourcePack(client);
 
         Entity buddy = target.get();
         String name = buddy.getCustomName() == null ? buddy.getName().getString() : buddy.getCustomName().getString();
 
-        String answer = replySmart(trimmed, name);
+        String answer = replyContextAware(trimmed, name);
         client.player.sendMessage(Text.literal("§d" + name + "§f: " + answer), false);
         return false;
     }
@@ -133,84 +115,114 @@ public final class MimiChatClient implements ClientModInitializer {
                 .min((a, b) -> Double.compare(a.squaredDistanceTo(client.player), b.squaredDistanceTo(client.player)));
     }
 
-    private static String replySmart(String message, String name) {
-        if (ALL_DIALOGUES.isEmpty()) {
-            return "Bạn nhớ bật gói Việt hóa trong Resource Packs nhé!";
-        }
-
+    private static String replyContextAware(String message, String name) {
         String text = normalize(message);
         String n = normalize(name);
         String rest = text.startsWith(n) ? text.substring(n.length()).replaceFirst("^[,!\\s]+", "").trim() : text;
 
+        // 1. Gọi tên hoặc chào hỏi
         if (rest.isEmpty()) {
-            return pickRandom(getByPrefix("first_meet", "morning", "stare", "thought"));
+            return pick("Mình nghe đây! Bạn cần gì ở mình nè?", "Ơi, mình ở ngay cạnh bạn đây!", "Gọi mình có chuyện gì thế?");
+        }
+        if (hasPhrase(rest, "chao", "xin chao", "hello", "hi", "helo")) {
+            return pick("Chào bạn nha! Hôm nay tụi mình đi đâu chơi đây?", "Hello! Chúc bạn một ngày phiêu lưu vui vẻ nhé!", "Chào cậu, nhìn cậu hôm nay sung sức lắm đó!");
+        }
+        if (hasPhrase(rest, "oi", "alo", "hey", "nay")) {
+            return pick("Ơi, sao thế bạn?", "Nghe rõ! Bạn muốn rủ mình làm gì à?", "Có mặt! Chuyện gì thế?");
         }
 
-        if (hasAny(rest, "cau ca", "can cau", "bat ca", "con ca", "ca")) return pickRandom(getByPrefix("fish", "gift_rod", "cod", "salmon"));
-        if (hasAny(rest, "dao go", "chat cay", "lay go", "rung", "cay")) return pickRandom(getByPrefix("wood_", "tools_axe", "sapling"));
-        if (hasAny(rest, "dao mo", "hang dong", "kim cuong", "sat", "vang", "than", "cuoc", "quang")) return pickRandom(getByPrefix("mine_", "iron_", "stone_", "gift_pickaxe"));
-        if (hasAny(rest, "danh quai", "chien dau", "quai vat", "creeper", "kiem", "giap", "zombie", "xuong")) return pickRandom(getByPrefix("fight_", "foe_"));
-        if (hasAny(rest, "doi", "an", "thit", "banh", "thuc an", "bung")) return pickRandom(getByPrefix("hunger_"));
-        if (hasAny(rest, "ngu", "giuong", "toi", "dem", "met", "buon ngu")) return pickRandom(getByPrefix("sleep_", "bed_", "goodnight", "tired"));
-        if (hasAny(rest, "mua", "sam", "set", "tuyet", "thoi tiet", "lanh")) return pickRandom(getByPrefix("rain_", "lightning", "snow"));
-        if (hasAny(rest, "nha", "ve nha", "xay nha", "cua")) return pickRandom(getByPrefix("home_", "go_home"));
-        if (hasAny(rest, "di theo", "theo minh", "di cung", "di choi", "kham pha")) return pickRandom(getByPrefix("follow_", "grove_go", "mine_ask_yes"));
-        if (hasAny(rest, "chao", "hello", "hi", "khoe")) return pickRandom(getByPrefix("first_meet", "morning", "borya_general"));
-        if (hasAny(rest, "hoa", "tang hoa", "dep")) return pickRandom(getByPrefix("flower_"));
-        if (hasAny(rest, "meo", "cho", "soi", "ngua", "cuu", "bo", "ga", "lon", "cao", "ong")) return pickRandom(getByPrefix("cat", "wolf", "horse", "sheep", "cow", "chicken", "pig", "fox", "bee"));
+        // 2. Hỏi thăm sức khỏe / trạng thái
+        if (hasPhrase(rest, "khoe khong", "khoe ko", "the nao", "on khong", "sao roi")) {
+            return pick("Mình khỏe re luôn! Sẵn sàng chạy khắp bản đồ với bạn rồi!", "Mình ổn lắm, cảm ơn bạn đã hỏi thăm nha!", "Sung sức 100%! Còn bạn thì sao?");
+        }
+        if (hasPhrase(rest, "dang lam gi", "lam gi do", "dang lam gi vay", "ban khong")) {
+            return pick("Mình đang đứng ngắm cảnh và đợi lệnh của bạn nè!", "Đang rảnh rỗi lắm, bạn có kèo gì vui rủ mình đi!", "Đang canh chừng quái vật xung quanh cho bạn đó!");
+        }
 
-        String[] words = rest.split("\\s+");
-        List<String> matches = new ArrayList<>();
-        int maxScore = 0;
+        // 3. Rủ đi chơi / đi hang / đào mỏ / câu cá / đào gỗ
+        if (hasPhrase(rest, "di choi", "dao choi", "kham pha", "phieu luu")) {
+            return pick("Đi luôn! Bạn dẫn đường đi, mình chạy theo ngay!", "Nghe hấp dẫn quá, đi dạo một vòng thôi nào!", "Sẵn sàng rồi! Hôm nay tụi mình đi khám phá đâu đây?");
+        }
+        if (hasPhrase(rest, "vo hang", "vao hang", "dao mo", "hang dong", "tim kim cuong", "di mine")) {
+            return pick("Vô hang thì nhớ mang nhiều đuốc với kiếm nhé, mình đi bảo vệ bạn!", "Ok luôn! Xuống hang tìm kim cương thôi nào!", "Hơi tối một chút nhưng có bạn đi cùng thì mình không sợ đâu!");
+        }
+        if (hasPhrase(rest, "cau ca", "can cau", "bat ca")) {
+            return pick("Đi câu cá thư giãn cũng vui đó! Bạn chuẩn bị cần câu chưa?", "Ok, ra bờ sông câu ít cá về nướng ăn thôi!", "Mình thích câu cá lắm, đi thôi nào!");
+        }
+        if (hasPhrase(rest, "dao go", "chat cay", "lay go")) {
+            return pick("Được thôi! Bạn chặt gỗ đi mình đứng canh chừng xung quanh cho!", "Ok luôn, đi kiếm ít gỗ về xây nhà nào!", "Mình phụ bạn một tay nhé!");
+        }
+        if (hasPhrase(rest, "danh quai", "chien dau", "di san", "bao ve")) {
+            return pick("Xông lên thôi! Gặp quái là mình xử lý phụ bạn liền!", "Sẵn sàng chiến đấu rồi, chỉ mục tiêu đi!", "Có mình ở đây, bạn cứ yên tâm!");
+        }
 
-        for (String line : ALL_DIALOGUES) {
-            String normLine = normalize(line);
-            int score = 0;
-            for (String w : words) {
-                if (w.length() >= 2 && !STOP_WORDS.contains(w) && normLine.contains(w)) {
-                    score++;
+        // 4. Ăn uống / nghỉ ngơi / đi theo
+        if (hasPhrase(rest, "doi", "an", "thuc an", "thit", "banh")) {
+            return pick("Nghe nhắc tới đồ ăn là bụng mình cũng kêu rồi nè!", "Bạn nhớ ăn uống đầy đủ để hồi đầy máu nhé!", "Có món gì ngon cho mình xin một miếng với!");
+        }
+        if (hasPhrase(rest, "ngu", "toi roi", "dem roi", "met", "giuong")) {
+            return pick("Trời tối dễ có quái lắm, mau đặt giường đi ngủ thôi bạn ơi!", "Nghỉ ngơi một chút cho lại sức đi nào!", "Ngủ ngon nhé, mình thức canh đêm cho!");
+        }
+        if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
+            return pick("Tuân lệnh! Mình bám sát gót bạn đây.", "Ok, bạn đi đâu mình theo đó!", "Chờ mình chút, tới liền đây!");
+        }
+        if (hasPhrase(rest, "dung yen", "o day", "ngoi xuong", "doi ti")) {
+            return pick("Ok, mình ngồi yên ở đây đợi bạn quay lại nha!", "Rõ rồi, đi đâu nhớ sớm quay lại đón mình đó!", "Mình giữ vị trí này cho!");
+        }
+
+        // 5. Cảm xúc / khen / trêu / tạm biệt
+        if (hasPhrase(rest, "cam on", "thanks", "gioi qua", "tuyet voi")) {
+            return pick("Không có gì đâu, tụi mình là đồng đội thân thiết mà!", "Hehe, được bạn khen vui quá đi!", "Chuyện nhỏ ấy mà!");
+        }
+        if (hasPhrase(rest, "yeu", "quy ban", "thich ban", "de thuong")) {
+            return pick("Mình cũng quý bạn nhất luôn đó!", "Nghe ấm lòng quá, cảm ơn bạn nha!", "Tụi mình mãi đồng hành cùng nhau nhé!");
+        }
+        if (hasPhrase(rest, "tam biet", "bye", "hen gap lai")) {
+            return pick("Tạm biệt nhé! Hẹn gặp lại bạn lần sau nha!", "Bye bye, nhớ sớm quay lại chơi với mình đó!", "Chào tạm biệt, giữ gìn sức khỏe nhé!");
+        }
+
+        // 6. Tận dụng kho 8.120 câu gốc khi nhắc tới chủ đề/vật phẩm tự do
+        if (!LORE_DIALOGUES.isEmpty()) {
+            String[] words = rest.split("\\s+");
+            List<String> matches = new ArrayList<>();
+            int maxScore = 0;
+
+            for (String line : LORE_DIALOGUES) {
+                String normLine = normalize(line);
+                int score = 0;
+                for (String w : words) {
+                    if (w.length() >= 3 && !STOP_WORDS.contains(w) && normLine.contains(w)) {
+                        score++;
+                    }
+                }
+                if (score > maxScore) {
+                    maxScore = score;
+                    matches.clear();
+                    matches.add(line);
+                } else if (score == maxScore && score > 0) {
+                    matches.add(line);
                 }
             }
-            if (score > maxScore) {
-                maxScore = score;
-                matches.clear();
-                matches.add(line);
-            } else if (score == maxScore && score > 0) {
-                matches.add(line);
+            if (!matches.isEmpty()) {
+                return matches.get(ThreadLocalRandom.current().nextInt(matches.size()));
             }
         }
 
-        if (!matches.isEmpty()) {
-            return pickRandom(matches);
+        if (rest.endsWith("?") || hasPhrase(rest, "khong", "sao", "gi vay", "tai sao")) {
+            return pick("Hmm... câu này thú vị đấy, bạn kể rõ hơn cho mình nghe đi!", "Ý bạn là sao nhỉ, mình đang tò mò đây!", "Mình cũng đang nghĩ giống bạn nè!");
         }
 
-        return pickRandom(getByPrefix("borya_general", "thought", "stare"));
+        return pick("Ừm ừm, mình đang chăm chú nghe bạn nói nè!", "Thú vị đấy, kể tiếp đi bạn!", "Mình hiểu ý bạn rồi nha!");
     }
 
-    private static List<String> getByPrefix(String... prefixes) {
-        List<String> pool = new ArrayList<>();
-        for (Map.Entry<String, List<String>> entry : TOPIC_BANK.entrySet()) {
-            for (String p : prefixes) {
-                if (entry.getKey().startsWith(p)) {
-                    pool.addAll(entry.getValue());
-                    break;
-                }
-            }
-        }
-        return pool.isEmpty() ? ALL_DIALOGUES : pool;
+    private static String pick(String... options) {
+        return options[ThreadLocalRandom.current().nextInt(options.length)];
     }
 
-    
-    
-
-    private static String pickRandom(List<String> list) {
-        if (list.isEmpty()) return "Ừm, mình nghe đây!";
-        return list.get(ThreadLocalRandom.current().nextInt(list.size()));
-    }
-
-    private static boolean hasAny(String text, String... keywords) {
-        for (String kw : keywords) {
-            if (text.contains(kw)) return true;
+    private static boolean hasPhrase(String text, String... phrases) {
+        String padded = " " + text.replaceAll("[^a-z0-9\\s]", " ").replaceAll("\\s+", " ").trim() + " ";
+        for (String p : phrases) {
+            if (padded.contains(" " + p + " ")) return true;
         }
         return false;
     }
@@ -220,3 +232,5 @@ public final class MimiChatClient implements ClientModInitializer {
         return decomposed.replaceAll("\\p{M}+", "").replace('đ', 'd').trim().replaceAll("\\s+", " ");
     }
 }
+
+
