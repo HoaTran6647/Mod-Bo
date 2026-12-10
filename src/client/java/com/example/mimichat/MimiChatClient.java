@@ -30,7 +30,7 @@ public final class MimiChatClient implements ClientModInitializer {
     private static final double RANGE = 32.0;
     private static final Map<String, List<String>> TOPIC_LINES = new HashMap<>();
     private static final Set<String> STOP_WORDS = Set.of(
-            "di", "khong", "ko", "ban", "toi", "minh", "cau", "oi", "nay", "nha", "nhe", "ve", "cho", "la", "co", "gi", "sao", "the", "vay", "duoc", "roi", "qua", "lam", "vo", "vao", "nao", "nua", "chua", "het"
+            "di", "khong", "ko", "ban", "toi", "minh", "cau", "oi", "nay", "nha", "nhe", "ve", "cho", "la", "co", "gi", "sao", "the", "vay", "duoc", "roi", "qua", "lam", "vo", "vao", "nao", "nua", "chua", "het", "tim", "choi", "dang", "thay"
     );
 
     private static Entity pendingBuddy = null;
@@ -57,8 +57,14 @@ public final class MimiChatClient implements ClientModInitializer {
                     if ("follow".equals(pendingSubAction)) {
                         clickWheelSlice(screen, "đi theo tôi", "follow me", "иди за мной");
                         actionStage = 4;
+                    } else if ("stay".equals(pendingSubAction)) {
+                        clickWheelSlice(screen, "đứng yên", "chờ", "stay", "wait", "стой", "жди");
+                        actionStage = 4;
                     } else if ("home".equals(pendingSubAction)) {
                         clickWheelSlice(screen, "về nhà", "go home", "иди домой");
+                        actionStage = 4;
+                    } else if ("store".equals(pendingSubAction)) {
+                        clickWheelSlice(screen, "cất đồ", "rương", "store", "chest", "сундук");
                         actionStage = 4;
                     } else if (clickWheelSlice(screen, "yêu cầu", "ask for", "попросить")) {
                         actionStage = 3;
@@ -80,6 +86,8 @@ public final class MimiChatClient implements ClientModInitializer {
                         case "farm" -> clickWheelSlice(screen, "trồng", "ruộng", "vườn", "садовничество");
                         case "breed" -> clickWheelSlice(screen, "chăn nuôi", "cho ăn", "животноводство");
                         case "build" -> clickWheelSlice(screen, "xây", "строительство");
+                        case "guard" -> clickWheelSlice(screen, "bảo vệ", "chiến đấu", "guard", "защищ");
+                        case "cook" -> clickWheelSlice(screen, "nấu", "nướng", "cook", "готов");
                         default -> false;
                     };
                 }
@@ -176,7 +184,7 @@ public final class MimiChatClient implements ClientModInitializer {
     }
     private static void loadFromModAssets(MinecraftClient client) {
         TOPIC_LINES.clear();
-        for (String t : List.of("WOOD", "MINE", "FOOD", "FISH", "FARM", "BREED", "BUILD", "HOME", "CHAT")) {
+        for (String t : List.of("WOOD", "MINE", "FOOD", "FISH", "FARM", "BREED", "BUILD", "GUARD", "COOK", "HOME", "CHAT")) {
             TOPIC_LINES.put(t, new ArrayList<>());
         }
         Set<String> uniqueAll = new LinkedHashSet<>();
@@ -202,19 +210,20 @@ public final class MimiChatClient implements ClientModInitializer {
         for (String line : uniqueAll) {
             String norm = normalize(line);
             if (norm.contains("vong co") || norm.contains("bat tay") || norm.contains("phim k") || norm.contains("mo khoa")) continue;
-            String topic = classifyTopic(norm);
-            TOPIC_LINES.get(topic).add(line);
+            TOPIC_LINES.get(classifyTopic(norm)).add(line);
         }
     }
 
     private static String classifyTopic(String norm) {
         if (hasAny(norm, "chat go", "don go", "cay coi", "rung", "riu", "than cay", "van go")) return "WOOD";
         if (hasAny(norm, "dao mo", "hang dong", "ham", "quang", "kim cuong", "sat", "than", "cup", "bong toi", "duoc")) return "MINE";
-        if (hasAny(norm, "di san", "thit", "thuc an", "do an", "doi bung", "nau an", "banh mi", "tao")) return "FOOD";
+        if (hasAny(norm, "di san", "thit", "thuc an", "do an", "doi bung", "banh mi", "tao")) return "FOOD";
         if (hasAny(norm, "cau ca", "can cau", "con ca", "bo song", "ho nuoc")) return "FISH";
         if (hasAny(norm, "trong trot", "lam ruong", "lua mi", "hat giong", "thu hoach", "cuoc", "vuon")) return "FARM";
         if (hasAny(norm, "chan nuoi", "con lon", "con bo", "con cuu", "con ga", "cho an")) return "BREED";
         if (hasAny(norm, "xay dung", "xay nha", "gach da", "cong trinh", "mai nha")) return "BUILD";
+        if (hasAny(norm, "bao ve", "quai vat", "chien dau", "danh nhau", "kiem", "cung")) return "GUARD";
+        if (hasAny(norm, "nau an", "nuong thit", "lo nung", "bep lua", "chin")) return "COOK";
         if (hasAny(norm, "ve nha", "can nha", "giuong", "nghi ngoi", "ngu")) return "HOME";
         return "CHAT";
     }
@@ -282,40 +291,36 @@ public final class MimiChatClient implements ClientModInitializer {
         String n = normalize(name);
         String rest = text.startsWith(n) ? text.substring(n.length()).replaceFirst("^[,!\\s]+", "").trim() : text;
 
-        if (hasPhrase(rest, "dao go", "chat go", "chat cay", "lay go", "tim go", "kiem go", "don go")) {
-            return executeTaskWithContext(buddy, name, "wood", "WOOD", rest,
-                    "Ok luôn! Để mình chạy đi chặt gỗ phụ bạn liền!",
-                    "Hôm nay mình hơi mệt rồi, cho mình nghỉ chút rồi lát chặt gỗ sau nhé!");
+        if (hasPhrase(rest, "dao go", "chat go", "chat cay", "lay go", "tim go", "kiem go", "don go"))
+            return executeTaskWithContext(buddy, name, "wood", "WOOD", rest, "Ok luôn! Để mình chạy đi chặt gỗ phụ bạn liền!", "Hôm nay mình hơi mệt rồi, cho mình nghỉ chút rồi lát chặt gỗ sau nhé!");
+        if (hasPhrase(rest, "di san", "tim do an", "kiem do an", "doi qua", "tim thuc an", "san thit", "kiem thit"))
+            return executeTaskWithContext(buddy, name, "food", "FOOD", rest, "Rõ rồi! Để mình đi săn kiếm chút đồ ăn cho tụi mình nhé!", "Mình đang hơi lười chạy nhảy, cho mình nghỉ xíu rồi đi săn sau nha!");
+        if (hasPhrase(rest, "cau ca", "bat ca"))
+            return executeTaskWithContext(buddy, name, "fish", "FISH", rest, "Ok luôn! Để mình ra bờ sông câu ít cá về nhé!", "Hôm nay mình hơi lười ngồi câu cá rồi, lát nữa đi sau nhé!");
+        if (hasPhrase(rest, "dao mo", "vo hang", "vao hang", "xuong ham", "vo da", "dao da", "tim kim cuong", "di mine"))
+            return executeTaskWithContext(buddy, name, "mine", "MINE", rest, "Ok luôn! Mình xuống hầm đào ít quặng về ngay đây!", "Dưới hầm tối lắm, hôm nay mình hơi mệt nên chưa muốn xuống...");
+        if (hasPhrase(rest, "lam ruong", "trong cay", "trong lua", "lam vuon", "thu hoach"))
+            return executeTaskWithContext(buddy, name, "farm", "FARM", rest, "Ok luôn! Để mình ra ruộng chăm sóc cây trồng nhé!", "Tay mình đang mỏi quá, lát nữa mình ra vườn làm sau nhé!");
+        if (hasPhrase(rest, "chan nuoi", "cho an", "nuoi thu", "nhan giong"))
+            return executeTaskWithContext(buddy, name, "breed", "BREED", rest, "Ok luôn! Để mình đi cho đám vật nuôi ăn nhé!", "Hôm nay mình hơi mệt, lát nữa mình đi chăm đàn thú sau nhé!");
+        if (hasPhrase(rest, "xay nha", "xay dung", "dung nha", "xay cong trinh", "cu tru"))
+            return executeTaskWithContext(buddy, name, "build", "BUILD", rest, "Tuân lệnh! Để mình bắt tay vào xây dựng ngay đây!", "Xây dựng tốn sức lắm, cho mình nghỉ ngơi chút rồi làm nhé!");
+        if (hasPhrase(rest, "bao ve", "danh quai", "chien dau", "ho ve", "canh gac"))
+            return executeTaskWithContext(buddy, name, "guard", "GUARD", rest, "Rõ rồi! Mình sẽ đứng cạnh bảo vệ bạn hết mình!", "Mình đang hơi run, để mình lấy lại bình tĩnh rồi chiến đấu nhé!");
+        if (hasPhrase(rest, "nau an", "nuong thit", "nuong ca", "nau do an", "lam do an"))
+            return executeTaskWithContext(buddy, name, "cook", "COOK", rest, "Ok luôn! Để mình nhóm lửa nướng đồ ăn thơm phức cho nhé!", "Hôm nay mình hơi mỏi tay, lát nữa mình nấu ăn sau nhé!");
+
+        if (hasPhrase(rest, "cat do", "don tui", "bo vao ruong", "cat vao ruong")) {
+            triggerTask(buddy, name, "store");
+            return pick("Ok luôn! Để mình chạy đi cất bớt đồ vào rương cho gọn nhé!", "Tuân lệnh! Mình dọn túi ngay đây!");
         }
-        if (hasPhrase(rest, "di san", "tim do an", "kiem do an", "doi qua", "tim thuc an", "san thit", "kiem thit")) {
-            return executeTaskWithContext(buddy, name, "food", "FOOD", rest,
-                    "Rõ rồi! Để mình đi săn kiếm chút đồ ăn cho tụi mình nhé!",
-                    "Mình đang hơi lười chạy nhảy, cho mình nghỉ xíu rồi đi săn sau nha!");
+        if (hasPhrase(rest, "dung yen", "cho o day", "doi o day", "cho minh", "dung lai")) {
+            triggerTask(buddy, name, "stay");
+            return pick("Rõ rồi! Mình sẽ đứng yên ở đây chờ bạn quay lại!", "Ok, mình không chạy lung tung đâu!");
         }
-        if (hasPhrase(rest, "cau ca", "bat ca")) {
-            return executeTaskWithContext(buddy, name, "fish", "FISH", rest,
-                    "Ok luôn! Để mình ra bờ sông câu ít cá về nhé!",
-                    "Hôm nay mình hơi lười ngồi câu cá rồi, lát nữa đi sau nhé!");
-        }
-        if (hasPhrase(rest, "dao mo", "vo hang", "vao hang", "xuong ham", "vo da", "dao da", "tim kim cuong", "di mine")) {
-            return executeTaskWithContext(buddy, name, "mine", "MINE", rest,
-                    "Ok luôn! Mình xuống hầm đào ít quặng về ngay đây!",
-                    "Dưới hầm tối lắm, hôm nay mình hơi mệt nên chưa muốn xuống...");
-        }
-        if (hasPhrase(rest, "lam ruong", "trong cay", "trong lua", "lam vuon", "thu hoach")) {
-            return executeTaskWithContext(buddy, name, "farm", "FARM", rest,
-                    "Ok luôn! Để mình ra ruộng chăm sóc cây trồng nhé!",
-                    "Tay mình đang mỏi quá, lát nữa mình ra vườn làm sau nhé!");
-        }
-        if (hasPhrase(rest, "chan nuoi", "cho an", "nuoi thu", "nhan giong")) {
-            return executeTaskWithContext(buddy, name, "breed", "BREED", rest,
-                    "Ok luôn! Để mình đi cho đám vật nuôi ăn nhé!",
-                    "Hôm nay mình hơi mệt, lát nữa mình đi chăm đàn thú sau nhé!");
-        }
-        if (hasPhrase(rest, "xay nha", "xay dung", "dung nha", "xay cong trinh", "cu tru")) {
-            return executeTaskWithContext(buddy, name, "build", "BUILD", rest,
-                    "Tuân lệnh! Để mình bắt tay vào xây dựng ngay đây!",
-                    "Xây dựng tốn sức lắm, cho mình nghỉ ngơi chút rồi làm nhé!");
+        if (hasPhrase(rest, "di choi", "dao choi", "tim lang", "kham pha", "phieu luu", "di tim")) {
+            triggerTask(buddy, name, "follow");
+            return pick("Đi luôn! Bạn dẫn đường đi, mình đi theo bạn tìm làng với khám phá cùng nhé!", "Nghe hấp dẫn quá, tụi mình lên đường phiêu lưu thôi nào!");
         }
         if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
             triggerTask(buddy, name, "follow");
@@ -330,8 +335,7 @@ public final class MimiChatClient implements ClientModInitializer {
         if (hasPhrase(rest, "chao", "xin chao", "hello", "hi", "helo")) return pick("Chào bạn nha! Hôm nay tụi mình làm gì đây?", "Hello! Chúc bạn một ngày phiêu lưu vui vẻ nhé!");
         if (hasPhrase(rest, "khoe khong", "khoe ko", "the nao", "on khong", "sao roi")) return pick("Mình khỏe re luôn! Sẵn sàng làm việc giúp bạn rồi!", "Mình ổn lắm, cảm ơn bạn đã hỏi thăm nha!");
 
-        String topic = classifyTopic(rest);
-        String loreReply = findBestLoreLine(topic, rest);
+        String loreReply = findBestLoreLine(classifyTopic(rest), rest);
         if (loreReply != null) return loreReply;
 
         return pick("Ừm ừm, mình đang chăm chú nghe bạn nói nè!", "Thú vị đấy, kể tiếp đi bạn!", "Mình hiểu ý bạn rồi nha!");
@@ -340,14 +344,12 @@ public final class MimiChatClient implements ClientModInitializer {
     private static String executeTaskWithContext(Entity buddy, String name, String action, String topic, String rest, String fallbackAccept, String fallbackRefuse) {
         String denyReason = BoryaConditionChecker.checkActionCondition(buddy, action);
         if (denyReason != null) return denyReason;
-
         if (ThreadLocalRandom.current().nextInt(100) < 85) {
             triggerTask(buddy, name, action);
             String contextualLine = findBestLoreLine(topic, rest);
             return contextualLine != null ? contextualLine : fallbackAccept;
-        } else {
-            return fallbackRefuse;
         }
+        return fallbackRefuse;
     }
 
     private static String findBestLoreLine(String topic, String queryNorm) {
