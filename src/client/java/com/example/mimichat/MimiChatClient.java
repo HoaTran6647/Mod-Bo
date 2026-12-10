@@ -190,7 +190,7 @@ public final class MimiChatClient implements ClientModInitializer {
     }
 
     
-                .    private static Optional<Entity> findAddressedCompanion(MinecraftClient client, String message) {
+                    private static Optional<Entity> findAddressedCompanion(MinecraftClient client, String message) {
         String normalized = normalize(message);
         Box area = client.player.getBoundingBox().expand(RANGE);
         return client.world.getOtherEntities(client.player, area, e -> e.isAlive() && e.getClass().getSimpleName().equals("BoryaEntity")).stream()
