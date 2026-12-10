@@ -1,17 +1,21 @@
 {
   "schemaVersion": 1,
   "id": "mimichat",
-  "version": "${version}",
-  "name": "Mimi Chat - Pawbound Addon",
-  "description": "Preset Vietnamese chat replies for named Pawbound Borya companions.",
+  "version": "1.0.2",
+  "name": "Mimi Chat - Borya Addon",
+  "description": "Tro chuyen va ra lenh cho Borya/Mimi",
   "environment": "client",
-  "entrypoints": { "client": ["com.example.mimichat.MimiChatClient"] },
+  "entrypoints": {
+    "client": [
+      "com.example.mimichat.MimiChatClient"
+    ]
+  },
   "depends": {
-    "fabricloader": ">=0.16.14",
+    "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*",
-    "mcfriend": "1.0.0",
-    "borya_colors": "1.0.0"
+    "mcfriend": "*"
   }
 }
+
