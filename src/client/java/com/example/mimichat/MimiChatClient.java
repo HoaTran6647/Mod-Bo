@@ -55,26 +55,24 @@ public final class MimiChatClient implements ClientModInitializer {
             } else if (actionStage == 2) {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    if ("follow".equals(pendingSubAction) || "stay".equals(pendingSubAction)) {
-                        // Nút số 3 trên bánh xe: Следовать (Chuyển đổi giữa Đi theo <-> Đứng chờ)
+                                        if ("follow".equals(pendingSubAction) || "stay".equals(pendingSubAction)) {
                         if (!clickWheelSlice(screen, "следовать", "đi theo", "follow", "иди за мной")) {
-                            screen.keyPressed(49 + 2, 0, 0); // Phím số 3 (GLFW_KEY_3 = 51)
+                            screen.keyPressed(51, 0, 0);  // Chọn ô 3 (Следовать)
+                            screen.keyPressed(257, 0, 0); // Bấm Enter xác nhận
                         }
                         actionStage = 4;
                     } else if ("call".equals(pendingSubAction)) {
-                        // Nút số 1 trên bánh xe: Позвать (Gọi lại gần)
                         if (!clickWheelSlice(screen, "позвать", "lại đây", "call")) {
-                            screen.keyPressed(49, 0, 0); // Phím số 1 (GLFW_KEY_1 = 49)
+                            screen.keyPressed(49, 0, 0);  // Chọn ô 1 (Позвать)
+                            screen.keyPressed(257, 0, 0); // Bấm Enter xác nhận
                         }
                         actionStage = 4;
                     } else {
-                        // Nút số 4 bên trái bánh xe: Просьбы (Menu Yêu cầu công việc)
-                        if (clickWheelSlice(screen, "просьбы", "попросить", "yêu cầu", "ask for")) {
-                            actionStage = 3;
-                        } else {
-                            screen.keyPressed(52, 0, 0); // Phím số 4 (GLFW_KEY_4 = 52)
-                            actionStage = 3;
+                        if (!clickWheelSlice(screen, "просьбы", "попросить", "yêu cầu", "ask for")) {
+                            screen.keyPressed(52, 0, 0);  // Chọn ô 4 (Просьбы / Ask for)
+                            screen.keyPressed(257, 0, 0); // Bấm Enter mở menu Просьбы
                         }
+                        actionStage = 3;
                     }
                 } else {
                     actionStage = 0;
@@ -88,20 +86,29 @@ public final class MimiChatClient implements ClientModInitializer {
                         case "food" -> clickWheelSlice(screen, "ед", "охот", "thức ăn", "săn", "food");
                         case "fish" -> clickWheelSlice(screen, "рыб", "cá", "fish");
                         case "mine" -> clickWheelSlice(screen, "шахт", "руду", "mỏ", "mine");
-                        case "farm" -> clickWheelSlice(screen, "садов", "огород", "trồng", "ruộng", "farm");
-                        case "breed" -> clickWheelSlice(screen, "животн", "корм", "chăn nuôi", "breed");
-                        case "build" -> clickWheelSlice(screen, "строит", "xây", "build");
-                        case "guard" -> clickWheelSlice(screen, "защищ", "бой", "bảo vệ", "guard");
-                        case "cook" -> clickWheelSlice(screen, "готов", "жар", "nấu", "cook");
-                        case "home" -> clickWheelSlice(screen, "домой", "дом", "nhà", "home");
-                        case "store" -> clickWheelSlice(screen, "сундук", "слож", "rương", "cất", "store");
                         default -> false;
                     };
+                    // Dự phòng bấm phím số 1-4 + Enter bên trong menu Просьбы (Ask for)
+                    if (!clicked) {
+                        int subKey = switch (pendingSubAction) {
+                            case "wood" -> 49; // Phím 1: Gather wood (Добыть дерева)
+                            case "food" -> 50; // Phím 2: Find food (Найти еды)
+                            case "fish" -> 51; // Phím 3: Fish (Поймать рыбы)
+                            case "mine" -> 52; // Phím 4: Mine (Сходи в шахту)
+                            default -> -1;
+                        };
+                        if (subKey != -1) {
+                            screen.keyPressed(subKey, 0, 0);
+                            screen.keyPressed(257, 0, 0); // Bấm Enter xác nhận lệnh
+                            clicked = true;
+                        }
+                    }
                 }
                 if (!clicked) {
                     showInWorldSpeech(client, pendingBuddy, pendingBuddyName, "Yêu cầu này chưa mở khóa trong bảng kỹ năng (phím K) đâu, bạn nâng cấp giúp mình trước nhé!");
                 }
                 actionStage = 4;
+
             
 
             } else if (actionStage == 4) {
