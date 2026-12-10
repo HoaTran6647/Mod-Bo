@@ -21,6 +21,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
@@ -92,7 +93,7 @@ public final class MimiChatClient implements ClientModInitializer {
                     };
                 }
                 if (!clicked) {
-                    client.player.sendMessage(Text.literal("§d" + pendingBuddyName + "§f: Yêu cầu này chưa mở khóa trong bảng kỹ năng (phím K) đâu, bạn nâng cấp giúp mình trước nhé!"), false);
+                    showInWorldSpeech(client, pendingBuddy, pendingBuddyName, "Yêu cầu này chưa mở khóa trong bảng kỹ năng (phím K) đâu, bạn nâng cấp giúp mình trước nhé!");
                 }
                 actionStage = 4;
             } else if (actionStage == 4) {
@@ -182,6 +183,58 @@ public final class MimiChatClient implements ClientModInitializer {
         } catch (Exception ignored) {}
         return sb.toString();
     }
+    private static void showInWorldSpeech(MinecraftClient client, Entity buddy, String name, String message) {
+        boolean injected = false;
+        try {
+            for (Method m : buddy.getClass().getMethods()) {
+                String mName = m.getName().toLowerCase(Locale.ROOT);
+                Class<?>[] p = m.getParameterTypes();
+                if ((mName.contains("say") || mName.contains("speak") || mName.contains("chat") || mName.contains("bubble") || mName.contains("dialogue") || mName.contains("message")) && p.length >= 1) {
+                    if (p.length == 1 && p[0] == String.class) {
+                        m.invoke(buddy, message);
+                        injected = true;
+                        break;
+                    } else if (p.length == 1 && p[0] == Text.class) {
+                        m.invoke(buddy, Text.literal(message));
+                        injected = true;
+                        break;
+                    } else if (p.length == 2 && p[0] == String.class && p[1] == int.class) {
+                        m.invoke(buddy, message, 120);
+                        injected = true;
+                        break;
+                    } else if (p.length == 2 && p[0] == Text.class && p[1] == int.class) {
+                        m.invoke(buddy, Text.literal(message), 120);
+                        injected = true;
+                        break;
+                    }
+                }
+            }
+            if (!injected) {
+                for (Field f : buddy.getClass().getDeclaredFields()) {
+                    f.setAccessible(true);
+                    String fName = f.getName().toLowerCase(Locale.ROOT);
+                    if (fName.contains("speech") || fName.contains("bubble") || fName.contains("dialogue") || fName.contains("chat") || fName.contains("phrase") || fName.contains("subtitle")) {
+                        if (f.getType() == String.class) {
+                            f.set(buddy, message);
+                            injected = true;
+                        } else if (f.getType() == Text.class) {
+                            f.set(buddy, Text.literal(message));
+                            injected = true;
+                        }
+                    } else if (fName.contains("timer") || fName.contains("tick") || fName.contains("duration")) {
+                        if (f.getType() == int.class && f.getInt(buddy) == 0) {
+                            f.setInt(buddy, 120);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        if (client.inGameHud != null) {
+            client.inGameHud.setOverlayMessage(Text.literal("§d[" + name + "] §f" + message), false);
+        }
+    }
+
     private static void loadFromModAssets(MinecraftClient client) {
         TOPIC_LINES.clear();
         for (String t : List.of("WOOD", "MINE", "FOOD", "FISH", "FARM", "BREED", "BUILD", "GUARD", "COOK", "HOME", "CHAT")) {
@@ -268,7 +321,7 @@ public final class MimiChatClient implements ClientModInitializer {
         Entity buddy = target.get();
         String name = buddy.hasCustomName() ? buddy.getCustomName().getString() : buddy.getName().getString();
         String answer = handleCommandAndReply(buddy, trimmed, name);
-        client.player.sendMessage(Text.literal("§d" + name + "§f: " + answer), false);
+        showInWorldSpeech(client, buddy, name, answer);
         return false;
     }
 
@@ -291,8 +344,13 @@ public final class MimiChatClient implements ClientModInitializer {
         String n = normalize(name);
         String rest = text.startsWith(n) ? text.substring(n.length()).replaceFirst("^[,!\\s]+", "").trim() : text;
 
-        if (hasPhrase(rest, "dao go", "chat go", "chat cay", "lay go", "tim go", "kiem go", "don go"))
-            return executeTaskWithContext(buddy, name, "wood", "WOOD", rest, "Ok luôn! Để mình chạy đi chặt gỗ phụ bạn liền!", "Hôm nay mình hơi mệt rồi, cho mình nghỉ chút rồi lát chặt gỗ sau nhé!");
+        if (hasPhrase(rest, "dao go", "chat go", "chat cay", "lay go", "tim go", "kiem go", "don go")) {
+            String woodAccept = BoryaConditionChecker.hasAxe(buddy)
+                    ? "Ok luôn! Để mình cầm rìu chạy đi chặt gỗ phụ bạn liền!"
+                    : "Được, mình sẽ phụ chặt cây ngay! Nếu có rìu thì sẽ càng tốt hơn nữa đó!";
+            return executeTaskWithContext(buddy, name, "wood", "WOOD", rest, woodAccept,
+                    "Hôm nay mình hơi mệt rồi, cho mình nghỉ chút rồi lát chặt gỗ sau nhé!");
+        }
         if (hasPhrase(rest, "di san", "tim do an", "kiem do an", "doi qua", "tim thuc an", "san thit", "kiem thit"))
             return executeTaskWithContext(buddy, name, "food", "FOOD", rest, "Rõ rồi! Để mình đi săn kiếm chút đồ ăn cho tụi mình nhé!", "Mình đang hơi lười chạy nhảy, cho mình nghỉ xíu rồi đi săn sau nha!");
         if (hasPhrase(rest, "cau ca", "bat ca"))
@@ -344,8 +402,9 @@ public final class MimiChatClient implements ClientModInitializer {
     private static String executeTaskWithContext(Entity buddy, String name, String action, String topic, String rest, String fallbackAccept, String fallbackRefuse) {
         String denyReason = BoryaConditionChecker.checkActionCondition(buddy, action);
         if (denyReason != null) return denyReason;
-        if (ThreadLocalRandom.current().nextInt(100) < 85) {
+        if (ThreadLocalRandom.current().nextInt(100) < 75) {
             triggerTask(buddy, name, action);
+            if ("wood".equals(action) && !BoryaConditionChecker.hasAxe(buddy)) return fallbackAccept;
             String contextualLine = findBestLoreLine(topic, rest);
             return contextualLine != null ? contextualLine : fallbackAccept;
         }
