@@ -446,9 +446,8 @@ public final class MimiChatClient implements ClientModInitializer {
                 bestMatches.add(line);
             }
         }
-        if (!bestMatches.isEmpty()) return bestMatches.get(ThreadLocalRandom.current().nextInt(bestMatches.size()));
-        if (!"CHAT".equals(topic) && !pool.isEmpty()) return pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
-        return null;
+             if (!bestMatches.isEmpty() && maxScore >= 4) return bestMatches.get(ThreadLocalRandom.current().nextInt(bestMatches.size()));
+
     }
 
     private static void triggerTask(Entity buddy, String name, String subAction) {
