@@ -1,4 +1,4 @@
-package com.example.mimichat;
+ package com.example.mimichat;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -13,7 +13,7 @@ public final class BoryaConditionChecker {
         if (!(buddy instanceof LivingEntity living)) return null;
         if (living.getHealth() < living.getMaxHealth() * 0.35f)
             return "Mình đang bị thương nặng quá, bạn hồi máu cho mình trước rồi mình mới làm việc được!";
-        if (checkFlag(buddy, "fear", "afraid", "hide", "panic", "flee"))
+        if (!"stay".equals(action) && checkFlag(buddy, "fear", "afraid", "hide", "panic", "flee"))
             return "Ngoài kia tối với nhiều quái nguy hiểm lắm, mình đang sợ nên chưa dám đi đâu!";
         int hunger = readNumber(buddy, "hunger", "food");
         if (hunger >= 0 && hunger <= 4)
@@ -23,10 +23,10 @@ public final class BoryaConditionChecker {
             return "Mình hết sức rồi, mệt lử rồi, cho mình nghỉ ngơi chút đi mà!";
 
         return switch (action) {
-            case "food" -> {
+            case "food", "guard" -> {
                 if (!hasTool(living, buddy, "weapon"))
-                    yield "Mình chưa có vũ khí nào cả! Bạn nhớ mở khóa nhánh Chiến đấu (Бой - phím K) rồi đưa kiếm hoặc rìu cho mình đi săn nhé!";
-                if (isInvFull(buddy))
+                    yield "Mình chưa có vũ khí nào cả! Bạn nhớ mở khóa nhánh Chiến đấu (Бой - phím K) rồi đưa kiếm hoặc rìu cho mình nhé!";
+                if ("food".equals(action) && isInvFull(buddy))
                     yield "Túi đồ của mình đầy cứng rồi, không nhét thêm thịt được nữa. Bạn dọn bớt giúp mình nha!";
                 yield null;
             }
@@ -64,6 +64,11 @@ public final class BoryaConditionChecker {
             case "build" -> {
                 if (!hasTool(living, buddy, "blocks"))
                     yield "Mình chưa có vật liệu xây dựng! Bạn nhớ mở khóa nhánh Xây dựng (Строительство - phím K) rồi đưa gỗ hoặc đá khối cho mình nhé!";
+                yield null;
+            }
+            case "cook" -> {
+                if (!hasTool(living, buddy, "raw_food"))
+                    yield "Trong túi mình chưa có thịt sống hay cá sống để nướng! Bạn đưa cho mình ít đồ tươi sống trước nhé!";
                 yield null;
             }
             default -> null;
@@ -149,6 +154,7 @@ public final class BoryaConditionChecker {
             case "hoe" -> i instanceof HoeItem;
             case "feed" -> i == Items.WHEAT || i == Items.CARROT || i == Items.POTATO || i == Items.BEETROOT || i == Items.WHEAT_SEEDS || i == Items.GOLDEN_CARROT;
             case "blocks" -> i instanceof BlockItem;
+            case "raw_food" -> i == Items.BEEF || i == Items.PORKCHOP || i == Items.CHICKEN || i == Items.MUTTON || i == Items.RABBIT || i == Items.COD || i == Items.SALMON || i == Items.POTATO;
             default -> false;
         };
     }
