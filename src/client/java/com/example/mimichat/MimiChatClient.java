@@ -447,6 +447,8 @@ public final class MimiChatClient implements ClientModInitializer {
             }
         }
              if (!bestMatches.isEmpty() && maxScore >= 4) return bestMatches.get(ThreadLocalRandom.current().nextInt(bestMatches.size()));
+             return null;
+
 
     }
 
