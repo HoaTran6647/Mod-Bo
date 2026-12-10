@@ -314,6 +314,26 @@ public final class MimiChatClient implements ClientModInitializer {
                 return pick("Trong mỏ tối lắm, hôm nay mình hơi mệt nên chưa muốn xuống...", "Cho mình nghỉ ngơi chút rồi lát xuống mỏ sau nhé!");
             }
         }
+        if (hasPhrase(rest, "lam ruong", "trong cay", "trong lua", "lam vuon", "thu hoach")) {
+            String deny = BoryaConditionChecker.checkActionCondition(buddy, "farm");
+            if (deny != null) return deny;
+            triggerTask(buddy, "farm");
+            return pick("Ok luôn! Để mình ra ruộng chăm sóc cây trồng nhé!", "Tuân lệnh! Mình đi làm vườn ngay đây!");
+        }
+
+        if (hasPhrase(rest, "chan nuoi", "cho an", "nuoi thu", "nhan giong")) {
+            String deny = BoryaConditionChecker.checkActionCondition(buddy, "breed");
+            if (deny != null) return deny;
+            triggerTask(buddy, "breed");
+            return pick("Ok luôn! Để mình đi cho đám vật nuôi ăn nhé!", "Rõ rồi, mình đi chăm sóc đàn thú ngay đây!");
+        }
+
+        if (hasPhrase(rest, "xay nha", "xay dung", "dung nha", "xay cong trinh")) {
+            String deny = BoryaConditionChecker.checkActionCondition(buddy, "build");
+            if (deny != null) return deny;
+            triggerTask(buddy, "build");
+            return pick("Tuân lệnh! Để mình bắt tay vào xây dựng ngay đây!", "Ok luôn, chuẩn bị gạch đá xây nhà thôi nào!");
+        }
 
 
         if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
