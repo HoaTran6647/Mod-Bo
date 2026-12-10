@@ -12,7 +12,7 @@ public final class BoryaConditionChecker {
     public static String checkActionCondition(Entity buddy, String action) {
         if (!(buddy instanceof LivingEntity living)) return null;
         if (living.getHealth() < living.getMaxHealth() * 0.35f)
-            return "Mình đang bị thương nặng quá, bạn hồi máu cho mình trước rồi mình mới đi làm được!";
+            return "Mình đang bị thương nặng quá, bạn hồi máu cho mình trước rồi mình mới làm việc được!";
         if (checkFlag(buddy, "fear", "afraid", "hide", "panic", "flee"))
             return "Ngoài kia tối với nhiều quái nguy hiểm lắm, mình đang sợ nên chưa dám đi đâu!";
         int hunger = readNumber(buddy, "hunger", "food");
@@ -20,7 +20,7 @@ public final class BoryaConditionChecker {
             return "Bụng mình đói meo rồi, cho mình ăn chút gì lấy sức trước đã nhé!";
         int energy = readNumber(buddy, "energy", "stamina");
         if (energy >= 0 && energy <= 15)
-            return "Mình mệt lử rồi hết năng lượng rồi, cho mình nghỉ ngơi chút đi mà!";
+            return "Mình hết sức rồi, mệt lử rồi, cho mình nghỉ ngơi chút đi mà!";
 
         return switch (action) {
             case "food" -> {
@@ -32,7 +32,7 @@ public final class BoryaConditionChecker {
             }
             case "mine" -> {
                 if (!hasHome(buddy))
-                    yield "Mình chưa có nhà mà! Bạn xây nhà và đặt giường xong rồi mình mới xuống hầm cùng bạn được.";
+                    yield "Mình chưa có nhà mà! Bạn xây nhà và đặt giường xong rồi mình mới xuống hầm đào mỏ cùng bạn được.";
                 if (!hasTool(living, buddy, "pickaxe"))
                     yield "Mình chưa có cúp đào đá! Bạn nhớ mở khóa nhánh Khai mỏ (Шахта - phím K) rồi đưa cúp cho mình nhé!";
                 if (isInvFull(buddy))
