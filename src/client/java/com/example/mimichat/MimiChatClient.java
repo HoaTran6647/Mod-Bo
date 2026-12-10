@@ -32,14 +32,13 @@ public final class MimiChatClient implements ClientModInitializer {
             "di", "khong", "ko", "ban", "toi", "minh", "cau", "oi", "nay", "nha", "nhe", "ve", "cho", "la", "co", "gi", "sao", "the", "vay", "duoc", "roi", "qua", "lam", "vo", "vao"
     );
 
-    // Hàng đợi thực thi hành động tự động
     private static Entity pendingBuddy = null;
-    private static String pendingSubAction = null; // "wood", "food", "toggle_follow"
-    private static int actionStage = 0; // 0: idle, 1: mở wheel, 2: bấm nút ngoài, 3: bấm nút trong, 4: đóng
+    private static String pendingSubAction = null;
+    private static int actionStage = 0;
 
     @Override
     public void onInitializeClient() {
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> loadFromResourcePack(client));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> loadFromModAssets(client));
         ClientSendMessageEvents.ALLOW_CHAT.register(MimiChatClient::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(MimiChatClient::onClientTick);
     }
@@ -55,10 +54,10 @@ public final class MimiChatClient implements ClientModInitializer {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
                     if ("toggle_follow".equals(pendingSubAction)) {
-                        clickButtonMatching(screen, "Follow", "Go home", "Следовать", "Домой");
+                        clickButtonMatching(screen, "Follow", "Go home", "Đi theo", "Theo", "Về nhà", "Следовать", "Домой");
                         actionStage = 4;
                     } else {
-                        if (clickButtonMatching(screen, "Ask for", "Попросить")) {
+                        if (clickButtonMatching(screen, "Ask for", "Nhờ", "Yêu cầu", "Hỏi", "Попросить")) {
                             actionStage = 3;
                         } else {
                             actionStage = 4;
@@ -71,9 +70,9 @@ public final class MimiChatClient implements ClientModInitializer {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
                     if ("wood".equals(pendingSubAction)) {
-                        clickButtonMatching(screen, "Gather wood", "wood", "дерев", "дров");
+                        clickButtonMatching(screen, "Gather wood", "Đào gỗ", "Chặt gỗ", "Lấy gỗ", "Kiếm gỗ", "gỗ", "wood", "дерев", "дров");
                     } else if ("food".equals(pendingSubAction)) {
-                        clickButtonMatching(screen, "Find some food", "food", "ед");
+                        clickButtonMatching(screen, "Find some food", "Tìm đồ ăn", "Kiếm đồ ăn", "Thức ăn", "đồ ăn", "food", "ед");
                     }
                 }
                 actionStage = 4;
@@ -123,7 +122,7 @@ public final class MimiChatClient implements ClientModInitializer {
         return false;
     }
 
-    private static void loadFromResourcePack(MinecraftClient client) {
+    private static void loadFromModAssets(MinecraftClient client) {
         LORE_DIALOGUES.clear();
         Set<String> uniqueAll = new LinkedHashSet<>();
         ResourceManager manager = client.getResourceManager();
@@ -139,7 +138,7 @@ public final class MimiChatClient implements ClientModInitializer {
             } catch (Exception ignored) {}
         }
 
-        Optional<Resource> jsonRes = manager.getResource(Identifier.of("borya_colors", "dialogue/vi_vn.json"));
+        Optional<Resource> jsonRes = manager.getResource(Identifier.of("mcfriend", "lang/vi_vn.json"));
         jsonRes.ifPresent(res -> {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(res.getInputStream(), StandardCharsets.UTF_8))) {
                 extractJsonStrings(JsonParser.parseReader(reader), uniqueAll);
@@ -180,7 +179,7 @@ public final class MimiChatClient implements ClientModInitializer {
         Optional<Entity> target = findAddressedCompanion(client, trimmed);
         if (target.isEmpty()) return true;
 
-        if (LORE_DIALOGUES.isEmpty()) loadFromResourcePack(client);
+        if (LORE_DIALOGUES.isEmpty()) loadFromModAssets(client);
 
         Entity buddy = target.get();
         String name = buddy.getCustomName() == null ? buddy.getName().getString() : buddy.getCustomName().getString();
@@ -209,8 +208,6 @@ public final class MimiChatClient implements ClientModInitializer {
         String text = normalize(message);
         String n = normalize(name);
         String rest = text.startsWith(n) ? text.substring(n.length()).replaceFirst("^[,!\\s]+", "").trim() : text;
-
-        // --- NHÓM RA LỆNH HÀNH ĐỘNG THẬT (75% ĐỒNG Ý / 25% TỪ CHỐI VÌ MỆT) ---
         if (hasPhrase(rest, "dao go", "chat cay", "lay go", "tim go")) {
             if (ThreadLocalRandom.current().nextInt(100) < 75) {
                 triggerTask(buddy, "wood");
@@ -261,7 +258,7 @@ public final class MimiChatClient implements ClientModInitializer {
         }
 
         if (!LORE_DIALOGUES.isEmpty()) {
-            String[] words = rest.split("\\s+");
+            String words = rest.split("\\s+");
             List<String> matches = new ArrayList<>();
             int maxScore = 0;
 
@@ -309,3 +306,4 @@ public final class MimiChatClient implements ClientModInitializer {
     }
 }
 
+        
