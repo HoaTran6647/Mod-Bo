@@ -258,7 +258,8 @@ public final class MimiChatClient implements ClientModInitializer {
         }
 
         if (!LORE_DIALOGUES.isEmpty()) {
-            String words = rest.split("\\s+");
+            String[] words = rest.split("\\s+");
+
             List<String> matches = new ArrayList<>();
             int maxScore = 0;
 
