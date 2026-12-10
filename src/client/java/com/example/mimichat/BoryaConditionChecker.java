@@ -1,5 +1,6 @@
 package com.example.mimichat;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.inventory.Inventory;
@@ -26,10 +27,10 @@ public final class BoryaConditionChecker {
 
         return switch (action) {
             case "food" -> {
-                if (!hasSkill(buddy, "hunt", "food", "combat", "attack"))
-                    yield "Mình chưa mở khóa kỹ năng săn bắn đâu, bạn nâng cấp cho mình trước nhé!";
+                if (!hasSkill(buddy, "hunt", "combat", "attack", "boy"))
+                    yield "Mình chưa mở khóa kỹ năng Chiến đấu (Бой) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "weapon"))
-                    yield "Mình chưa có vũ khí nào cả! Bạn mở túi đồ đưa cho mình cây kiếm hoặc rìu đã nhé!";
+                    yield "Mình chưa có vũ khí nào cả! Bạn đưa cho mình cây kiếm hoặc rìu để mình đi săn nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình đầy cứng rồi, không nhét thêm thịt được nữa. Bạn dọn bớt giúp mình nha!";
                 yield null;
@@ -37,28 +38,49 @@ public final class BoryaConditionChecker {
             case "mine" -> {
                 if (!hasHome(buddy))
                     yield "Mình chưa có nhà mà! Bạn xây nhà và đặt giường xong rồi mình mới xuống hầm cùng bạn được.";
-                if (!hasSkill(buddy, "mine", "mining", "dig"))
-                    yield "Mình chưa mở khóa kỹ năng khai mỏ đâu, bạn nâng cấp cho mình trước nhé!";
+                if (!hasSkill(buddy, "mine", "mining", "dig", "shakhta"))
+                    yield "Mình chưa mở khóa kỹ năng Khai mỏ (Шахта) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "pickaxe"))
-                    yield "Tay không sao đào đá được? Bạn mở túi đưa cho mình một cây cúp trước nhé!";
+                    yield "Mình chưa có công cụ đào đá! Bạn đưa cho mình một cây cúp để mình xuống hầm đào quặng nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình chật cứng rồi, không chứa thêm quặng được nữa đâu!";
                 yield null;
             }
             case "wood" -> {
-                if (!hasSkill(buddy, "wood", "chop", "lumber", "forest"))
-                    yield "Mình chưa mở khóa kỹ năng chặt gỗ, bạn nâng cấp cho mình trước nhé!";
+                if (!hasSkill(buddy, "wood", "chop", "lumber", "borya"))
+                    yield "Mình chưa mở khóa bậc dùng rìu trong bảng Borya (Боря) đâu! Bạn nâng cấp (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "axe"))
-                    yield "Mình chưa có rìu chặt cây! Bạn đưa cho mình một cái rìu trước đã nhé!";
+                    yield "Mình chưa có công cụ chặt cây! Bạn đưa cho mình một cái rìu để mình đi đốn gỗ nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình đầy rồi, bạn lấy bớt đồ ra rồi mình đi chặt gỗ tiếp cho!";
                 yield null;
             }
             case "fish" -> {
-                if (!hasSkill(buddy, "fish", "fishing"))
-                    yield "Mình chưa học kỹ năng câu cá đâu, bạn mở khóa kỹ năng này cho mình trước nha!";
+                if (!hasSkill(buddy, "fish", "fishing", "borya"))
+                    yield "Mình chưa mở khóa kỹ năng Câu cá trong bảng Borya (Боря) đâu! Bạn nâng cấp (phím K) trước nha!";
                 if (!hasTool(living, buddy, "rod"))
-                    yield "Mình chưa có cần câu cá! Bạn đưa cho mình một cái cần câu đã nhé!";
+                    yield "Mình chưa có cần câu cá! Bạn đưa cho mình một cái cần câu để mình ra sông câu cá nhé!";
+                yield null;
+            }
+            case "farm" -> {
+                if (!hasSkill(buddy, "farm", "garden", "crop", "sadovnichestvo"))
+                    yield "Mình chưa mở khóa kỹ năng Trồng trọt (Садовничество) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
+                if (!hasTool(living, buddy, "hoe"))
+                    yield "Mình chưa có cuốc làm ruộng! Bạn đưa cho mình một cái cuốc để mình đi trồng trọt nhé!";
+                yield null;
+            }
+            case "breed" -> {
+                if (!hasSkill(buddy, "breed", "animal", "husbandry", "zhivotnovodstvo"))
+                    yield "Mình chưa mở khóa kỹ năng Chăn nuôi (Животноводство) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
+                if (!hasTool(living, buddy, "feed"))
+                    yield "Mình chưa có thức ăn cho vật nuôi! Bạn đưa cho mình ít lúa mì, cà rốt hoặc hạt giống để mình đi chăn nuôi nhé!";
+                yield null;
+            }
+            case "build" -> {
+                if (!hasSkill(buddy, "build", "construct", "stroitelstvo"))
+                    yield "Mình chưa mở khóa kỹ năng Xây dựng (Строительство) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
+                if (!hasTool(living, buddy, "blocks"))
+                    yield "Mình chưa có vật liệu xây dựng! Bạn đưa cho mình ít gỗ hoặc đá khối để mình bắt tay vào xây nhé!";
                 yield null;
             }
             default -> null;
@@ -163,6 +185,9 @@ public final class BoryaConditionChecker {
             case "pickaxe" -> i instanceof PickaxeItem;
             case "axe" -> i instanceof AxeItem;
             case "rod" -> i instanceof FishingRodItem;
+            case "hoe" -> i instanceof HoeItem;
+            case "feed" -> i == Items.WHEAT || i == Items.CARROT || i == Items.POTATO || i == Items.BEETROOT || i == Items.WHEAT_SEEDS || i == Items.GOLDEN_CARROT;
+            case "blocks" -> i instanceof BlockItem;
             default -> false;
         };
     }
