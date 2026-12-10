@@ -189,23 +189,26 @@ public final class MimiChatClient implements ClientModInitializer {
         return false;
     }
 
-    private static Optional<Entity> findAddressedCompanion(MinecraftClient client, String message) {
+    
+                .    private static Optional<Entity> findAddressedCompanion(MinecraftClient client, String message) {
         String normalized = normalize(message);
         Box area = client.player.getBoundingBox().expand(RANGE);
         return client.world.getOtherEntities(client.player, area, e -> e.isAlive() && e.getClass().getSimpleName().equals("BoryaEntity")).stream()
-                .filter(Entity::hasCustomName)
                 .filter(e -> {
-                    String name = normalize(e.getCustomName().getString());
+                    String rawName = e.hasCustomName() ? e.getCustomName().getString() : e.getName().getString();
+                    String name = normalize(rawName);
                     return !name.isBlank() && (normalized.equals(name)
                             || normalized.startsWith(name + " ")
                             || normalized.startsWith(name + ",")
                             || normalized.startsWith(name + "!"));
                 })
                 .min((a, b) -> Double.compare(a.squaredDistanceTo(client.player), b.squaredDistanceTo(client.player)));
-    }
-
-    private static String handleCommandAndReply(Entity buddy, String message, String name) {
+        }
+        
+            private static String handleCommandAndReply(Entity buddy, String message, String name) {
         String text = normalize(message);
+        
+                 
         String n = normalize(name);
         String rest = text.startsWith(n) ? text.substring(n.length()).replaceFirst("^[,!\\s]+", "").trim() : text;
         if (hasPhrase(rest, "dao go", "chat cay", "lay go", "tim go")) {
