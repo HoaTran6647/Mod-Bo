@@ -271,7 +271,9 @@ public final class MimiChatClient implements ClientModInitializer {
         String n = normalize(name);
         String rest = text.startsWith(n) ? text.substring(n.length()).replaceFirst("^[,!\\s]+", "").trim() : text;
 
-        if (hasPhrase(rest, "dao go", "chat cay", "lay go", "tim go", "kiem go")) {
+                if (hasPhrase(rest, "dao go", "chat cay", "lay go", "tim go", "kiem go")) {
+            String deny = BoryaConditionChecker.checkActionCondition(buddy, "wood");
+            if (deny != null) return deny;
             if (ThreadLocalRandom.current().nextInt(100) < 75) {
                 triggerTask(buddy, "wood");
                 return pick("Ok luôn! Để mình chạy đi chặt gỗ phụ bạn liền!", "Tuân lệnh! Mình đi kiếm gỗ về ngay đây!", "Được thôi, chờ mình đi chặt ít cây nhé!");
@@ -281,6 +283,8 @@ public final class MimiChatClient implements ClientModInitializer {
         }
 
         if (hasPhrase(rest, "di san", "tim do an", "kiem do an", "doi qua", "tim thuc an")) {
+            String deny = BoryaConditionChecker.checkActionCondition(buddy, "food");
+            if (deny != null) return deny;
             if (ThreadLocalRandom.current().nextInt(100) < 75) {
                 triggerTask(buddy, "food");
                 return pick("Rõ rồi! Để mình đi săn kiếm chút đồ ăn cho tụi mình nhé!", "Ok luôn, mình đi tìm thức ăn liền đây!", "Chờ mình một lát, mình đi kiếm đồ ăn ngay!");
@@ -290,6 +294,8 @@ public final class MimiChatClient implements ClientModInitializer {
         }
 
         if (hasPhrase(rest, "cau ca", "bat ca")) {
+            String deny = BoryaConditionChecker.checkActionCondition(buddy, "fish");
+            if (deny != null) return deny;
             if (ThreadLocalRandom.current().nextInt(100) < 75) {
                 triggerTask(buddy, "fish");
                 return pick("Ok luôn! Để mình ra bờ sông câu ít cá về nhé!", "Đi câu cá ngay đây, chờ mình mang cá về nha!");
@@ -298,7 +304,9 @@ public final class MimiChatClient implements ClientModInitializer {
             }
         }
 
-        if (hasPhrase(rest, "dao mo", "vo hang", "vao hang", "tim kim cuong", "di mine")) {
+        if (hasPhrase(rest, "dao mo", "vo hang", "vao hang", "xuong ham", "tim kim cuong", "di mine")) {
+            String deny = BoryaConditionChecker.checkActionCondition(buddy, "mine");
+            if (deny != null) return deny;
             if (ThreadLocalRandom.current().nextInt(100) < 75) {
                 triggerTask(buddy, "mine");
                 return pick("Ok luôn! Mình xuống mỏ đào ít quặng về ngay đây!", "Tuân lệnh! Để mình đi khám phá hang mỏ nhé!");
@@ -306,6 +314,7 @@ public final class MimiChatClient implements ClientModInitializer {
                 return pick("Trong mỏ tối lắm, hôm nay mình hơi mệt nên chưa muốn xuống...", "Cho mình nghỉ ngơi chút rồi lát xuống mỏ sau nhé!");
             }
         }
+
 
         if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
             triggerTask(buddy, "follow");
