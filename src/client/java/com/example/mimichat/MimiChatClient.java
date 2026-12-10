@@ -49,28 +49,32 @@ public final class MimiChatClient implements ClientModInitializer {
     private static void onClientTick(MinecraftClient client) {
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
         try {
-            if (actionStage == 1) {
+                        if (actionStage == 1) {
                 openWheelFor(client, pendingBuddy);
                 actionStage = 2;
             } else if (actionStage == 2) {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    if ("follow".equals(pendingSubAction)) {
-                        clickWheelSlice(screen, "đi theo tôi", "follow me", "иди за мной");
+                    if ("follow".equals(pendingSubAction) || "stay".equals(pendingSubAction)) {
+                        // Nút số 3 trên bánh xe: Следовать (Chuyển đổi giữa Đi theo <-> Đứng chờ)
+                        if (!clickWheelSlice(screen, "следовать", "đi theo", "follow", "иди за мной")) {
+                            screen.keyPressed(49 + 2, 0, 0); // Phím số 3 (GLFW_KEY_3 = 51)
+                        }
                         actionStage = 4;
-                    } else if ("stay".equals(pendingSubAction)) {
-                        clickWheelSlice(screen, "đứng yên", "chờ", "stay", "wait", "стой", "жди");
+                    } else if ("call".equals(pendingSubAction)) {
+                        // Nút số 1 trên bánh xe: Позвать (Gọi lại gần)
+                        if (!clickWheelSlice(screen, "позвать", "lại đây", "call")) {
+                            screen.keyPressed(49, 0, 0); // Phím số 1 (GLFW_KEY_1 = 49)
+                        }
                         actionStage = 4;
-                    } else if ("home".equals(pendingSubAction)) {
-                        clickWheelSlice(screen, "về nhà", "go home", "иди домой");
-                        actionStage = 4;
-                    } else if ("store".equals(pendingSubAction)) {
-                        clickWheelSlice(screen, "cất đồ", "rương", "store", "chest", "сундук");
-                        actionStage = 4;
-                    } else if (clickWheelSlice(screen, "yêu cầu", "ask for", "попросить")) {
-                        actionStage = 3;
                     } else {
-                        actionStage = 4;
+                        // Nút số 4 bên trái bánh xe: Просьбы (Menu Yêu cầu công việc)
+                        if (clickWheelSlice(screen, "просьбы", "попросить", "yêu cầu", "ask for")) {
+                            actionStage = 3;
+                        } else {
+                            screen.keyPressed(52, 0, 0); // Phím số 4 (GLFW_KEY_4 = 52)
+                            actionStage = 3;
+                        }
                     }
                 } else {
                     actionStage = 0;
@@ -80,15 +84,17 @@ public final class MimiChatClient implements ClientModInitializer {
                 boolean clicked = false;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
                     clicked = switch (pendingSubAction) {
-                        case "wood" -> clickWheelSlice(screen, "kiếm ít gỗ", "kiếm gỗ", "gather wood", "добудь дерева");
-                        case "food" -> clickWheelSlice(screen, "tìm thức ăn", "đi săn", "find some food", "найди еды");
-                        case "fish" -> clickWheelSlice(screen, "câu cá", "поймай рыбы");
-                        case "mine" -> clickWheelSlice(screen, "đi đến mỏ", "đào mỏ", "сходи в шахту");
-                        case "farm" -> clickWheelSlice(screen, "trồng", "ruộng", "vườn", "садовничество");
-                        case "breed" -> clickWheelSlice(screen, "chăn nuôi", "cho ăn", "животноводство");
-                        case "build" -> clickWheelSlice(screen, "xây", "строительство");
-                        case "guard" -> clickWheelSlice(screen, "bảo vệ", "chiến đấu", "guard", "защищ");
-                        case "cook" -> clickWheelSlice(screen, "nấu", "nướng", "cook", "готов");
+                        case "wood" -> clickWheelSlice(screen, "дерев", "руб", "gỗ", "wood");
+                        case "food" -> clickWheelSlice(screen, "ед", "охот", "thức ăn", "săn", "food");
+                        case "fish" -> clickWheelSlice(screen, "рыб", "cá", "fish");
+                        case "mine" -> clickWheelSlice(screen, "шахт", "руду", "mỏ", "mine");
+                        case "farm" -> clickWheelSlice(screen, "садов", "огород", "trồng", "ruộng", "farm");
+                        case "breed" -> clickWheelSlice(screen, "животн", "корм", "chăn nuôi", "breed");
+                        case "build" -> clickWheelSlice(screen, "строит", "xây", "build");
+                        case "guard" -> clickWheelSlice(screen, "защищ", "бой", "bảo vệ", "guard");
+                        case "cook" -> clickWheelSlice(screen, "готов", "жар", "nấu", "cook");
+                        case "home" -> clickWheelSlice(screen, "домой", "дом", "nhà", "home");
+                        case "store" -> clickWheelSlice(screen, "сундук", "слож", "rương", "cất", "store");
                         default -> false;
                     };
                 }
@@ -96,6 +102,8 @@ public final class MimiChatClient implements ClientModInitializer {
                     showInWorldSpeech(client, pendingBuddy, pendingBuddyName, "Yêu cầu này chưa mở khóa trong bảng kỹ năng (phím K) đâu, bạn nâng cấp giúp mình trước nhé!");
                 }
                 actionStage = 4;
+            }
+
             } else if (actionStage == 4) {
                 if (client.currentScreen != null && client.currentScreen.getClass().getSimpleName().contains("Wheel")) {
                     client.setScreen(null);
