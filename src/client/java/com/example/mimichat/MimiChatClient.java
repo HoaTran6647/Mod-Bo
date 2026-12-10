@@ -20,6 +20,7 @@ import net.minecraft.util.math.Box;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
@@ -53,11 +54,14 @@ public final class MimiChatClient implements ClientModInitializer {
             } else if (actionStage == 2) {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    if ("toggle_follow".equals(pendingSubAction)) {
-                        clickButtonMatching(screen, "Follow", "Go home", "Đi theo", "Theo", "Về nhà", "Следовать", "Домой");
+                    if ("follow".equals(pendingSubAction)) {
+                        clickWheelSlice(screen, "đi theo tôi", "follow me", "иди за мной");
+                        actionStage = 4;
+                    } else if ("home".equals(pendingSubAction)) {
+                        clickWheelSlice(screen, "về nhà", "go home", "иди домой");
                         actionStage = 4;
                     } else {
-                        if (clickButtonMatching(screen, "Ask for", "Nhờ", "Yêu cầu", "Hỏi", "Попросить")) {
+                        if (clickWheelSlice(screen, "yêu cầu", "ask for", "попросить")) {
                             actionStage = 3;
                         } else {
                             actionStage = 4;
@@ -70,9 +74,13 @@ public final class MimiChatClient implements ClientModInitializer {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
                     if ("wood".equals(pendingSubAction)) {
-                        clickButtonMatching(screen, "Gather wood", "Đào gỗ", "Chặt gỗ", "Lấy gỗ", "Kiếm gỗ", "gỗ", "wood", "дерев", "дров");
+                        clickWheelSlice(screen, "kiếm ít gỗ", "kiếm gỗ", "gather wood", "добудь дерева");
                     } else if ("food".equals(pendingSubAction)) {
-                        clickButtonMatching(screen, "Find some food", "Tìm đồ ăn", "Kiếm đồ ăn", "Thức ăn", "đồ ăn", "food", "ед");
+                        clickWheelSlice(screen, "tìm thức ăn", "find some food", "найди еды");
+                    } else if ("fish".equals(pendingSubAction)) {
+                        clickWheelSlice(screen, "câu cá", "поймай рыбы");
+                    } else if ("mine".equals(pendingSubAction)) {
+                        clickWheelSlice(screen, "đi đến mỏ", "сходи в шахту");
                     }
                 }
                 actionStage = 4;
@@ -107,7 +115,7 @@ public final class MimiChatClient implements ClientModInitializer {
         }
     }
 
-    private static boolean clickButtonMatching(Screen screen, String... keywords) {
+    private static boolean clickWheelSlice(Screen screen, String... keywords) {
         for (Element child : screen.children()) {
             if (child instanceof ClickableWidget widget) {
                 String label = widget.getMessage().getString().toLowerCase(Locale.ROOT);
@@ -119,9 +127,63 @@ public final class MimiChatClient implements ClientModInitializer {
                 }
             }
         }
+
+        double cx = screen.width / 2.0;
+        double cy = screen.height / 2.0;
+        double radius = 65.0;
+
+        for (int i = 0; i < 24; i++) {
+            double angle = (2.0 * Math.PI * i) / 24.0;
+            double mx = cx + radius * Math.cos(angle);
+            double my = cy + radius * Math.sin(angle);
+            screen.mouseMoved(mx, my);
+
+            String hoveredText = extractHoveredWheelText(screen).toLowerCase(Locale.ROOT);
+            if (!hoveredText.isEmpty()) {
+                for (String kw : keywords) {
+                    if (hoveredText.contains(kw.toLowerCase(Locale.ROOT))) {
+                        screen.mouseClicked(mx, my, 0);
+                        return true;
+                    }
+                }
+            }
+        }
         return false;
     }
 
+    private static String extractHoveredWheelText(Screen screen) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            List<?> items = null;
+            int hoveredIdx = -1;
+            for (Field f : screen.getClass().getDeclaredFields()) {
+                f.setAccessible(true);
+                Object val = f.get(screen);
+                if (val instanceof List<?> list && !list.isEmpty()) {
+                    items = list;
+                } else if (val instanceof Integer idx && idx >= 0) {
+                    hoveredIdx = idx;
+                } else if (val instanceof Text t) {
+                    sb.append(t.getString()).append(' ');
+                } else if (val instanceof String s) {
+                    sb.append(s).append(' ');
+                }
+            }
+            if (items != null && hoveredIdx >= 0 && hoveredIdx < items.size()) {
+                Object entry = items.get(hoveredIdx);
+                if (entry != null) {
+                    sb.append(entry.toString()).append(' ');
+                    for (Field ef : entry.getClass().getDeclaredFields()) {
+                        ef.setAccessible(true);
+                        Object ev = ef.get(entry);
+                        if (ev instanceof Text t) sb.append(t.getString()).append(' ');
+                        else if (ev instanceof String s) sb.append(s).append(' ');
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return sb.toString();
+    }
     private static void loadFromModAssets(MinecraftClient client) {
         LORE_DIALOGUES.clear();
         Set<String> uniqueAll = new LinkedHashSet<>();
@@ -182,15 +244,14 @@ public final class MimiChatClient implements ClientModInitializer {
         if (LORE_DIALOGUES.isEmpty()) loadFromModAssets(client);
 
         Entity buddy = target.get();
-        String name = buddy.getCustomName() == null ? buddy.getName().getString() : buddy.getCustomName().getString();
+        String name = buddy.hasCustomName() ? buddy.getCustomName().getString() : buddy.getName().getString();
 
         String answer = handleCommandAndReply(buddy, trimmed, name);
         client.player.sendMessage(Text.literal("§d" + name + "§f: " + answer), false);
         return false;
     }
 
-    
-                    private static Optional<Entity> findAddressedCompanion(MinecraftClient client, String message) {
+    private static Optional<Entity> findAddressedCompanion(MinecraftClient client, String message) {
         String normalized = normalize(message);
         Box area = client.player.getBoundingBox().expand(RANGE);
         return client.world.getOtherEntities(client.player, area, e -> e.isAlive() && e.getClass().getSimpleName().equals("BoryaEntity")).stream()
@@ -203,15 +264,14 @@ public final class MimiChatClient implements ClientModInitializer {
                             || normalized.startsWith(name + "!"));
                 })
                 .min((a, b) -> Double.compare(a.squaredDistanceTo(client.player), b.squaredDistanceTo(client.player)));
-        }
-        
-            private static String handleCommandAndReply(Entity buddy, String message, String name) {
+    }
+
+    private static String handleCommandAndReply(Entity buddy, String message, String name) {
         String text = normalize(message);
-        
-                 
         String n = normalize(name);
         String rest = text.startsWith(n) ? text.substring(n.length()).replaceFirst("^[,!\\s]+", "").trim() : text;
-        if (hasPhrase(rest, "dao go", "chat cay", "lay go", "tim go")) {
+
+        if (hasPhrase(rest, "dao go", "chat cay", "lay go", "tim go", "kiem go")) {
             if (ThreadLocalRandom.current().nextInt(100) < 75) {
                 triggerTask(buddy, "wood");
                 return pick("Ok luôn! Để mình chạy đi chặt gỗ phụ bạn liền!", "Tuân lệnh! Mình đi kiếm gỗ về ngay đây!", "Được thôi, chờ mình đi chặt ít cây nhé!");
@@ -220,49 +280,64 @@ public final class MimiChatClient implements ClientModInitializer {
             }
         }
 
-        if (hasPhrase(rest, "tim do an", "kiem do an", "di san", "doi qua", "tim thuc an")) {
+        if (hasPhrase(rest, "di san", "tim do an", "kiem do an", "doi qua", "tim thuc an")) {
             if (ThreadLocalRandom.current().nextInt(100) < 75) {
                 triggerTask(buddy, "food");
-                return pick("Rõ rồi! Để mình đi kiếm chút đồ ăn cho tụi mình nhé!", "Ok luôn, mình đi tìm thức ăn liền đây!", "Chờ mình một lát, mình đi kiếm đồ ăn ngay!");
+                return pick("Rõ rồi! Để mình đi săn kiếm chút đồ ăn cho tụi mình nhé!", "Ok luôn, mình đi tìm thức ăn liền đây!", "Chờ mình một lát, mình đi kiếm đồ ăn ngay!");
             } else {
                 return pick("Mình đang mệt quá không chạy nổi nữa rồi...", "Hôm nay hơi lười, hay bạn chia cho mình chút đồ ăn đi!", "Chân mình mỏi nhừ rồi, cho mình nghỉ xíu nhé!");
             }
         }
 
-        if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day", "ve nha", "go home")) {
-            if (ThreadLocalRandom.current().nextInt(100) < 85) {
-                triggerTask(buddy, "toggle_follow");
-                return pick("Tuân lệnh! Mình đi theo bạn ngay đây!", "Ok luôn, mình di chuyển liền nè!", "Rõ rồi! Đi thôi nào!");
+        if (hasPhrase(rest, "cau ca", "bat ca")) {
+            if (ThreadLocalRandom.current().nextInt(100) < 75) {
+                triggerTask(buddy, "fish");
+                return pick("Ok luôn! Để mình ra bờ sông câu ít cá về nhé!", "Đi câu cá ngay đây, chờ mình mang cá về nha!");
             } else {
-                return pick("Cho mình đứng nghỉ ở đây thêm một chút nữa đi mà...", "Mình hơi mệt, lát nữa mình chạy theo sau nhé!");
+                return pick("Hôm nay mình hơi lười ngồi câu cá rồi...", "Mình đang mỏi tay quá, lát nữa đi câu sau nhé!");
             }
+        }
+
+        if (hasPhrase(rest, "dao mo", "vo hang", "vao hang", "tim kim cuong", "di mine")) {
+            if (ThreadLocalRandom.current().nextInt(100) < 75) {
+                triggerTask(buddy, "mine");
+                return pick("Ok luôn! Mình xuống mỏ đào ít quặng về ngay đây!", "Tuân lệnh! Để mình đi khám phá hang mỏ nhé!");
+            } else {
+                return pick("Trong mỏ tối lắm, hôm nay mình hơi mệt nên chưa muốn xuống...", "Cho mình nghỉ ngơi chút rồi lát xuống mỏ sau nhé!");
+            }
+        }
+
+        if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
+            triggerTask(buddy, "follow");
+            return pick("Tuân lệnh! Mình đi theo bạn ngay đây!", "Ok luôn, mình bám sát bạn liền nè!");
+        }
+
+        if (hasPhrase(rest, "ve nha", "go home")) {
+            triggerTask(buddy, "home");
+            return pick("Rõ rồi! Mình chạy về nhà trước đây!", "Ok, mình về nhà nghỉ ngơi chút nhé!");
         }
 
         if (rest.isEmpty()) {
             return pick("Mình nghe đây! Bạn cần nhờ mình việc gì nè?", "Ơi, mình ở ngay cạnh bạn đây!", "Gọi mình có chuyện gì thế?");
         }
         if (hasPhrase(rest, "chao", "xin chao", "hello", "hi", "helo")) {
-            return pick("Chào bạn nha! Hôm nay tụi mình làm gì đây?", "Hello! Chúc bạn một ngày phiêu lưu vui vẻ nhé!", "Chào cậu, nhìn cậu hôm nay sung sức lắm đó!");
+            return pick("Chào bạn nha! Hôm nay tụi mình làm gì đây?", "Hello! Chúc bạn một ngày phiêu lưu vui vẻ nhé!");
         }
         if (hasPhrase(rest, "khoe khong", "khoe ko", "the nao", "on khong", "sao roi")) {
-            return pick("Mình khỏe re luôn! Sẵn sàng làm việc giúp bạn rồi!", "Mình ổn lắm, cảm ơn bạn đã hỏi thăm nha!", "Sung sức 100%! Còn bạn thì sao?");
+            return pick("Mình khỏe re luôn! Sẵn sàng làm việc giúp bạn rồi!", "Mình ổn lắm, cảm ơn bạn đã hỏi thăm nha!");
         }
         if (hasPhrase(rest, "di choi", "dao choi", "kham pha", "phieu luu")) {
-            return pick("Đi luôn! Bạn dẫn đường đi, mình chạy theo ngay!", "Nghe hấp dẫn quá, đi dạo một vòng thôi nào!", "Sẵn sàng rồi! Hôm nay tụi mình đi khám phá đâu đây?");
-        }
-        if (hasPhrase(rest, "vo hang", "vao hang", "dao mo", "hang dong", "tim kim cuong", "di mine")) {
-            return pick("Vô hang thì nhớ mang nhiều đuốc với kiếm nhé, mình đi bảo vệ bạn!", "Ok luôn! Xuống hang tìm kim cương thôi nào!", "Hơi tối một chút nhưng có bạn đi cùng thì mình không sợ đâu!");
+            return pick("Đi luôn! Bạn dẫn đường đi, mình chạy theo ngay!", "Nghe hấp dẫn quá, đi dạo một vòng thôi nào!");
         }
         if (hasPhrase(rest, "cam on", "thanks", "gioi qua", "tuyet voi")) {
-            return pick("Không có gì đâu, tụi mình là đồng đội thân thiết mà!", "Hehe, được bạn khen vui quá đi!", "Chuyện nhỏ ấy mà!");
+            return pick("Không có gì đâu, tụi mình là đồng đội thân thiết mà!", "Hehe, được bạn khen vui quá đi!");
         }
         if (hasPhrase(rest, "yeu", "quy ban", "thich ban", "de thuong")) {
-            return pick("Mình cũng quý bạn nhất luôn đó!", "Nghe ấm lòng quá, cảm ơn bạn nha!", "Tụi mình mãi đồng hành cùng nhau nhé!");
+            return pick("Mình cũng quý bạn nhất luôn đó!", "Nghe ấm lòng quá, cảm ơn bạn nha!");
         }
 
         if (!LORE_DIALOGUES.isEmpty()) {
             String[] words = rest.split("\\s+");
-
             List<String> matches = new ArrayList<>();
             int maxScore = 0;
 
@@ -309,5 +384,3 @@ public final class MimiChatClient implements ClientModInitializer {
         return decomposed.replaceAll("\\p{M}+", "").replace('đ', 'd').trim().replaceAll("\\s+", " ");
     }
 }
-
-        
