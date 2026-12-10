@@ -1,4 +1,4 @@
- package com.example.mimichat;
+package com.example.mimichat;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -40,8 +40,6 @@ public final class BoryaConditionChecker {
                 yield null;
             }
             case "wood" -> {
-                if (!hasTool(living, buddy, "axe"))
-                    yield "Mình chưa có rìu chặt cây! Bạn nhớ mở khóa bậc dùng rìu trong bảng Borya (Боря - phím K) rồi đưa rìu cho mình nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình đầy rồi, bạn lấy bớt đồ ra rồi mình đi chặt gỗ tiếp cho!";
                 yield null;
@@ -73,6 +71,10 @@ public final class BoryaConditionChecker {
             }
             default -> null;
         };
+    }
+
+    public static boolean hasAxe(Entity buddy) {
+        return (buddy instanceof LivingEntity living) && hasTool(living, buddy, "axe");
     }
 
     private static boolean checkFlag(Entity b, String... kws) {
