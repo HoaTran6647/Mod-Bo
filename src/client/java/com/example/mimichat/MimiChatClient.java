@@ -102,7 +102,7 @@ public final class MimiChatClient implements ClientModInitializer {
                     showInWorldSpeech(client, pendingBuddy, pendingBuddyName, "Yêu cầu này chưa mở khóa trong bảng kỹ năng (phím K) đâu, bạn nâng cấp giúp mình trước nhé!");
                 }
                 actionStage = 4;
-            }
+            
 
             } else if (actionStage == 4) {
                 if (client.currentScreen != null && client.currentScreen.getClass().getSimpleName().contains("Wheel")) {
