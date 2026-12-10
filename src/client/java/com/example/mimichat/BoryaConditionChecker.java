@@ -1,6 +1,5 @@
 package com.example.mimichat;
 
-import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.inventory.Inventory;
@@ -8,8 +7,6 @@ import net.minecraft.item.*;
 import net.minecraft.util.Hand;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Collection;
-import java.util.Map;
 
 public final class BoryaConditionChecker {
     public static String checkActionCondition(Entity buddy, String action) {
@@ -27,10 +24,8 @@ public final class BoryaConditionChecker {
 
         return switch (action) {
             case "food" -> {
-                if (!hasSkill(buddy, "hunt", "combat", "attack", "boy"))
-                    yield "Mình chưa mở khóa kỹ năng Chiến đấu (Бой) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "weapon"))
-                    yield "Mình chưa có vũ khí nào cả! Bạn đưa cho mình cây kiếm hoặc rìu để mình đi săn nhé!";
+                    yield "Mình chưa có vũ khí nào cả! Bạn nhớ mở khóa nhánh Chiến đấu (Бой - phím K) rồi đưa kiếm hoặc rìu cho mình đi săn nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình đầy cứng rồi, không nhét thêm thịt được nữa. Bạn dọn bớt giúp mình nha!";
                 yield null;
@@ -38,49 +33,37 @@ public final class BoryaConditionChecker {
             case "mine" -> {
                 if (!hasHome(buddy))
                     yield "Mình chưa có nhà mà! Bạn xây nhà và đặt giường xong rồi mình mới xuống hầm cùng bạn được.";
-                if (!hasSkill(buddy, "mine", "mining", "dig", "shakhta"))
-                    yield "Mình chưa mở khóa kỹ năng Khai mỏ (Шахта) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "pickaxe"))
-                    yield "Mình chưa có công cụ đào đá! Bạn đưa cho mình một cây cúp để mình xuống hầm đào quặng nhé!";
+                    yield "Mình chưa có cúp đào đá! Bạn nhớ mở khóa nhánh Khai mỏ (Шахта - phím K) rồi đưa cúp cho mình nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình chật cứng rồi, không chứa thêm quặng được nữa đâu!";
                 yield null;
             }
             case "wood" -> {
-                if (!hasSkill(buddy, "wood", "chop", "lumber", "borya"))
-                    yield "Mình chưa mở khóa bậc dùng rìu trong bảng Borya (Боря) đâu! Bạn nâng cấp (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "axe"))
-                    yield "Mình chưa có công cụ chặt cây! Bạn đưa cho mình một cái rìu để mình đi đốn gỗ nhé!";
+                    yield "Mình chưa có rìu chặt cây! Bạn nhớ mở khóa bậc dùng rìu trong bảng Borya (Боря - phím K) rồi đưa rìu cho mình nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình đầy rồi, bạn lấy bớt đồ ra rồi mình đi chặt gỗ tiếp cho!";
                 yield null;
             }
             case "fish" -> {
-                if (!hasSkill(buddy, "fish", "fishing", "borya"))
-                    yield "Mình chưa mở khóa kỹ năng Câu cá trong bảng Borya (Боря) đâu! Bạn nâng cấp (phím K) trước nha!";
                 if (!hasTool(living, buddy, "rod"))
-                    yield "Mình chưa có cần câu cá! Bạn đưa cho mình một cái cần câu để mình ra sông câu cá nhé!";
+                    yield "Mình chưa có cần câu cá! Bạn nhớ mở khóa kỹ năng Câu cá trong bảng Borya (Боря - phím K) rồi đưa cần câu cho mình nhé!";
                 yield null;
             }
             case "farm" -> {
-                if (!hasSkill(buddy, "farm", "garden", "crop", "sadovnichestvo"))
-                    yield "Mình chưa mở khóa kỹ năng Trồng trọt (Садовничество) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "hoe"))
-                    yield "Mình chưa có cuốc làm ruộng! Bạn đưa cho mình một cái cuốc để mình đi trồng trọt nhé!";
+                    yield "Mình chưa có cuốc làm ruộng! Bạn nhớ mở khóa nhánh Trồng trọt (Садовничество - phím K) rồi đưa cuốc cho mình nhé!";
                 yield null;
             }
             case "breed" -> {
-                if (!hasSkill(buddy, "breed", "animal", "husbandry", "zhivotnovodstvo"))
-                    yield "Mình chưa mở khóa kỹ năng Chăn nuôi (Животноводство) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "feed"))
-                    yield "Mình chưa có thức ăn cho vật nuôi! Bạn đưa cho mình ít lúa mì, cà rốt hoặc hạt giống để mình đi chăn nuôi nhé!";
+                    yield "Mình chưa có thức ăn cho vật nuôi! Bạn nhớ mở khóa nhánh Chăn nuôi (Животноводство - phím K) rồi đưa lúa mì hoặc cà rốt cho mình nhé!";
                 yield null;
             }
             case "build" -> {
-                if (!hasSkill(buddy, "build", "construct", "stroitelstvo"))
-                    yield "Mình chưa mở khóa kỹ năng Xây dựng (Строительство) đâu! Bạn nâng cấp nhánh này (phím K) trước nhé!";
                 if (!hasTool(living, buddy, "blocks"))
-                    yield "Mình chưa có vật liệu xây dựng! Bạn đưa cho mình ít gỗ hoặc đá khối để mình bắt tay vào xây nhé!";
+                    yield "Mình chưa có vật liệu xây dựng! Bạn nhớ mở khóa nhánh Xây dựng (Строительство - phím K) rồi đưa gỗ hoặc đá khối cho mình nhé!";
                 yield null;
             }
             default -> null;
@@ -122,28 +105,6 @@ public final class BoryaConditionChecker {
                     Object v = f.get(b);
                     if (v instanceof Boolean bool) return bool;
                     return v != null && !v.toString().equals("Optional.empty");
-                }
-            }
-        } catch (Exception ignored) {}
-        return true;
-    }
-
-    private static boolean hasSkill(Entity b, String... kws) {
-        try {
-            for (Field f : b.getClass().getDeclaredFields()) {
-                String n = f.getName().toLowerCase();
-                if (n.contains("skill") || n.contains("upgrade") || n.contains("perk")) {
-                    f.setAccessible(true);
-                    Object v = f.get(b);
-                    if (v instanceof Collection<?> col) {
-                        for (Object o : col) for (String k : kws) if (o.toString().toLowerCase().contains(k)) return true;
-                        return false;
-                    }
-                    if (v instanceof Map<?, ?> map) {
-                        for (var e : map.entrySet()) for (String k : kws) if (e.getKey().toString().toLowerCase().contains(k))
-                            return !(e.getValue() instanceof Boolean bool) ? (!(e.getValue() instanceof Number num) || num.intValue() > 0) : bool;
-                        return false;
-                    }
                 }
             }
         } catch (Exception ignored) {}
