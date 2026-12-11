@@ -55,23 +55,17 @@ public final class MimiChatClient implements ClientModInitializer {
             } else if (actionStage == 2) {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                                        if ("follow".equals(pendingSubAction) || "stay".equals(pendingSubAction)) {
-                        if (!clickWheelSlice(screen, "следовать", "đi theo", "follow", "иди за мной")) {
-                            screen.keyPressed(51, 0, 0);  // Chọn ô 3 (Следовать)
-                            screen.keyPressed(257, 0, 0); // Bấm Enter xác nhận
-                        }
+                                                            if ("follow".equals(pendingSubAction) || "stay".equals(pendingSubAction)) {
+                        pressRealKey(client, 51); // Phím 3 (Следовать)
+                        pressRealKey(client, 257); // Phím Enter
                         actionStage = 4;
                     } else if ("call".equals(pendingSubAction)) {
-                        if (!clickWheelSlice(screen, "позвать", "lại đây", "call")) {
-                            screen.keyPressed(49, 0, 0);  // Chọn ô 1 (Позвать)
-                            screen.keyPressed(257, 0, 0); // Bấm Enter xác nhận
-                        }
+                        pressRealKey(client, 49); // Phím 1 (Позвать)
+                        pressRealKey(client, 257); // Phím Enter
                         actionStage = 4;
                     } else {
-                        if (!clickWheelSlice(screen, "просьбы", "попросить", "yêu cầu", "ask for")) {
-                            screen.keyPressed(52, 0, 0);  // Chọn ô 4 (Просьбы / Ask for)
-                            screen.keyPressed(257, 0, 0); // Bấm Enter mở menu Просьбы
-                        }
+                        pressRealKey(client, 52); // Phím 4 (Просьбы / Ask for)
+                        pressRealKey(client, 257); // Phím Enter mở menu con
                         actionStage = 3;
                     }
                 } else {
@@ -79,35 +73,21 @@ public final class MimiChatClient implements ClientModInitializer {
                 }
             } else if (actionStage == 3) {
                 Screen screen = client.currentScreen;
-                boolean clicked = false;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    clicked = switch (pendingSubAction) {
-                        case "wood" -> clickWheelSlice(screen, "дерев", "руб", "gỗ", "wood");
-                        case "food" -> clickWheelSlice(screen, "ед", "охот", "thức ăn", "săn", "food");
-                        case "fish" -> clickWheelSlice(screen, "рыб", "cá", "fish");
-                        case "mine" -> clickWheelSlice(screen, "шахт", "руду", "mỏ", "mine");
-                        default -> false;
+                    int subKey = switch (pendingSubAction) {
+                        case "wood" -> 49; // Phím 1: Gather wood (Добыть дерева)
+                        case "food" -> 50; // Phím 2: Find food (Найти еды)
+                        case "fish" -> 51; // Phím 3: Fish (Поймать рыбы)
+                        case "mine" -> 52; // Phím 4: Mine (Сходи в шахту)
+                        default -> -1;
                     };
-                    // Dự phòng bấm phím số 1-4 + Enter bên trong menu Просьбы (Ask for)
-                    if (!clicked) {
-                        int subKey = switch (pendingSubAction) {
-                            case "wood" -> 49; // Phím 1: Gather wood (Добыть дерева)
-                            case "food" -> 50; // Phím 2: Find food (Найти еды)
-                            case "fish" -> 51; // Phím 3: Fish (Поймать рыбы)
-                            case "mine" -> 52; // Phím 4: Mine (Сходи в шахту)
-                            default -> -1;
-                        };
-                        if (subKey != -1) {
-                            screen.keyPressed(subKey, 0, 0);
-                            screen.keyPressed(257, 0, 0); // Bấm Enter xác nhận lệnh
-                            clicked = true;
-                        }
+                    if (subKey != -1) {
+                        pressRealKey(client, subKey);
+                        pressRealKey(client, 257); // Phím Enter xác nhận
                     }
                 }
-                if (!clicked) {
-                    showInWorldSpeech(client, pendingBuddy, pendingBuddyName, "Yêu cầu này chưa mở khóa trong bảng kỹ năng (phím K) đâu, bạn nâng cấp giúp mình trước nhé!");
-                }
                 actionStage = 4;
+
 
             
 
@@ -123,6 +103,11 @@ public final class MimiChatClient implements ClientModInitializer {
             actionStage = 0;
             pendingBuddy = null;
         }
+    }
+    private static void pressRealKey(MinecraftClient client, int keyCode) {
+        long window = client.getWindow().getHandle();
+        client.keyboard.onKey(window, keyCode, 0, 1, 0);
+        client.keyboard.onKey(window, keyCode, 0, 0, 0);
     }
 
     private static void openWheelFor(MinecraftClient client, Entity buddy) throws Exception {
