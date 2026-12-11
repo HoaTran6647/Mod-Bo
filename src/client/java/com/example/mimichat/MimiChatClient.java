@@ -59,7 +59,7 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         @Override public Id<? extends net.minecraft.network.packet.CustomPayload> getId() { return ID; }
     }
 
-    private record GuideSession(java.util.UUID buddyId, net.minecraft.util.math.BlockPos destination, String label, int ticksLeft) {}
+        private record GuideSession(java.util.UUID buddyId, net.minecraft.util.math.BlockPos destination, String label, int ticksLeft, int waterWarnCooldown, int stuckTicks) {}
     private static final java.util.Map<java.util.UUID, GuideSession> ACTIVE_GUIDES = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Override
@@ -67,13 +67,25 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S().register(GuidePayload.ID, GuidePayload.CODEC);
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(GuidePayload.ID, (payload, context) -> {
             net.minecraft.server.network.ServerPlayerEntity player = context.player();
-            context.server().execute(() -> startGuiding(player, payload.targetType()));
+            context.server().execute(() -> handleGuideCommand(player, payload.targetType()));
         });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
     }
 
-    private void startGuiding(net.minecraft.server.network.ServerPlayerEntity player, String targetType) {
+    private void handleGuideCommand(net.minecraft.server.network.ServerPlayerEntity player, String targetType) {
         net.minecraft.server.world.ServerWorld world = player.getServerWorld();
+        if ("status".equals(targetType)) {
+            GuideSession s = ACTIVE_GUIDES.get(player.getUuid());
+            if (s == null) {
+                player.sendMessage(net.minecraft.text.Text.literal("§d[Borya]§f Hiện tại mình chưa dẫn đường đi đâu cả, bạn muốn mình tìm làng hay đi khám phá không?"), false);
+            } else {
+                int rem = (int) Math.sqrt(player.getBlockPos().getSquaredDistance(s.destination()));
+                String dir = getDirectionName(player.getBlockPos(), s.destination());
+                player.sendMessage(net.minecraft.text.Text.literal("§d[Borya]§f Còn cách §e" + s.label() + "§f khoảng §a" + rem + " block§f nữa về hướng §b" + dir + "§f nhé!"), false);
+            }
+            return;
+        }
+
         net.minecraft.entity.mob.MobEntity buddy = world.getEntitiesByClass(net.minecraft.entity.mob.MobEntity.class, player.getBoundingBox().expand(24.0),
                 e -> e.isAlive() && e.getClass().getSimpleName().equals("BoryaEntity"))
                 .stream().findFirst().orElse(null);
@@ -118,7 +130,7 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
 
         int dist = (int) Math.sqrt(origin.getSquaredDistance(found));
         String dir = getDirectionName(origin, found);
-        ACTIVE_GUIDES.put(player.getUuid(), new GuideSession(buddy.getUuid(), found, label, 2400));
+        ACTIVE_GUIDES.put(player.getUuid(), new GuideSession(buddy.getUuid(), found, label, 3600, 0, 0));
         player.sendMessage(net.minecraft.text.Text.literal("§d[Borya]§f Mình tìm thấy §e" + label + "§f cách đây khoảng §a" + dist + " block§f về hướng §b" + dir + "§f (X:" + found.getX() + ", Z:" + found.getZ() + ")! Đi theo mình nào!"), false);
     }
 
@@ -127,7 +139,7 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         for (var entry : ACTIVE_GUIDES.entrySet()) {
             net.minecraft.server.network.ServerPlayerEntity player = server.getPlayerManager().getPlayer(entry.getKey());
             GuideSession session = entry.getValue();
-                                    if (player == null || session.ticksLeft() == 0) {
+            if (player == null || session.ticksLeft() == 0) {
                 ACTIVE_GUIDES.remove(entry.getKey());
                 continue;
             }
@@ -137,29 +149,66 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
                 ACTIVE_GUIDES.remove(entry.getKey());
                 continue;
             }
+
             double distToDest = Math.sqrt(buddy.squaredDistanceTo(session.destination().getX(), buddy.getY(), session.destination().getZ()));
-            if (12.0 > distToDest) {
+            if (14.0 > distToDest) {
                 player.sendMessage(net.minecraft.text.Text.literal("§d[Borya]§f Tới nơi rồi bạn ơi! Đây chính là §e" + session.label() + "§f nè!"), false);
                 ACTIVE_GUIDES.remove(entry.getKey());
                 continue;
             }
-            if (buddy.squaredDistanceTo(player) > 196.0) {
 
+            int warnCd = Math.max(0, session.waterWarnCooldown() - 1);
+            int stuck = session.stuckTicks();
+
+            // 1. Phản ứng cảnh báo quái vật chặn đường
+            if (warnCd == 0 && session.ticksLeft() % 40 == 0) {
+                boolean hasMonster = !world.getEntitiesByClass(net.minecraft.entity.mob.HostileEntity.class, buddy.getBoundingBox().expand(8.0), net.minecraft.entity.Entity::isAlive).isEmpty();
+                if (hasMonster) {
+                    player.sendMessage(net.minecraft.text.Text.literal("§d[Borya]§f Cẩn thận! Có quái vật đang lảng vảng phía trước, chuẩn bị vũ khí nào!"), false);
+                    warnCd = 240;
+                }
+            }
+
+            // 2. Đợi nếu bạn đi chậm hơn 14 block
+            if (buddy.squaredDistanceTo(player) > 196.0) {
                 buddy.getNavigation().stop();
                 buddy.getLookControl().lookAt(player, 30.0f, 30.0f);
             } else if (session.ticksLeft() % 20 == 0) {
-
                 double dx = session.destination().getX() - buddy.getX();
                 double dz = session.destination().getZ() - buddy.getZ();
                 double len = Math.max(1.0, Math.sqrt(dx * dx + dz * dz));
-                buddy.getNavigation().startMovingTo(
-                        buddy.getX() + (dx / len) * Math.min(16.0, len),
-                        buddy.getY(),
-                        buddy.getZ() + (dz / len) * Math.min(16.0, len),
-                        1.15
+                double stepX = buddy.getX() + (dx / len) * Math.min(14.0, len);
+                double stepZ = buddy.getZ() + (dz / len) * Math.min(14.0, len);
+
+                // Kiểm tra nước sâu phía trước hoặc Borya đang chạm nước
+                net.minecraft.util.math.BlockPos frontPos = net.minecraft.util.math.BlockPos.ofFloored(
+                        buddy.getX() + (dx / len) * 2.5, buddy.getY() - 0.5, buddy.getZ() + (dz / len) * 2.5
                 );
+                boolean waterAhead = buddy.isTouchingWater() || world.getFluidState(frontPos).isIn(net.minecraft.registry.tag.FluidTags.WATER);
+
+                if (waterAhead) {
+                    buddy.getNavigation().stop();
+                    buddy.getLookControl().lookAt(player, 30.0f, 30.0f);
+                    if (warnCd == 0) {
+                        player.sendMessage(net.minecraft.text.Text.literal("§d[Borya]§f Meow... trước mặt là nước sâu rồi! Mình sợ ướt lông lắm, bạn chèo thuyền hoặc bắc cầu qua bờ bên kia rồi mình dẫn tiếp nhé!"), false);
+                        warnCd = 260;
+                    }
+                } else {
+                    boolean moved = buddy.getNavigation().startMovingTo(stepX, buddy.getY(), stepZ, 1.15);
+                    if (!moved && buddy.getNavigation().isIdle()) {
+                        stuck++;
+                        if (stuck >= 4 && warnCd == 0) {
+                            player.sendMessage(net.minecraft.text.Text.literal("§d[Borya]§f Phía trước vướng vách đá hoặc vực cao quá, bạn thử tìm đường vòng hoặc bắc lối đi giúp mình nhé!"), false);
+                            warnCd = 260;
+                            stuck = 0;
+                        }
+                    } else {
+                        stuck = 0;
+                    }
+                }
             }
-            ACTIVE_GUIDES.put(entry.getKey(), new GuideSession(session.buddyId(), session.destination(), session.label(), session.ticksLeft() - 1));
+
+            ACTIVE_GUIDES.put(entry.getKey(), new GuideSession(session.buddyId(), session.destination(), session.label(), session.ticksLeft() - 1, warnCd, stuck));
         }
     }
 
@@ -174,6 +223,7 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         if (angle >= -112.5 && angle < -67.5) return "Bắc";
         return "Đông Bắc";
     }
+
 
     private static void onClientTick(MinecraftClient client) {
         if (suppressWheelTicks > 0) {
@@ -468,7 +518,12 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         if (hasPhrase(rest, "dung dan", "ngung dan", "thoi khong tim nua")) {
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new GuidePayload("stop"));
             return pick("Ok, mình dừng dẫn đường tại đây nhé!");
+        }        
+        if (hasPhrase(rest, "bao xa", "sap toi chua", "toi chua", "con xa khong")) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new GuidePayload("status"));
+            return pick("Để mình ngó xem còn bao xa nữa nhé!");
         }
+
 
         if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
             triggerTask(buddy, name, "follow");
