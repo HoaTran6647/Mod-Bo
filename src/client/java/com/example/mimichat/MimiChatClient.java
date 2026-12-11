@@ -180,9 +180,10 @@ public final class MimiChatClient implements ClientModInitializer {
         }
     }
 
-    private static void loadFromModAssets(MinecraftClient client) {
+        private static void loadFromModAssets(MinecraftClient client) {
         TOPIC_LINES.clear();
-        for (String t : List.of("WOOD", "MINE", "FOOD", "FISH", "FARM", "BREED", "BUILD", "GUARD", "COOK", "HOME", "CHAT")) {
+        for (String t : List.of("WOOD", "MINE", "FOOD", "FISH", "FARM", "BREED", "BUILD", "GUARD", "COOK", "HOME",
+                "GREETING", "FEELING", "JOKE", "WEATHER", "PRAISE", "MONSTER", "WORLD", "QUESTION", "CHAT")) {
             TOPIC_LINES.put(t, new ArrayList<>());
         }
         Set<String> uniqueAll = new LinkedHashSet<>();
@@ -194,7 +195,7 @@ public final class MimiChatClient implements ClientModInitializer {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     String clean = cleanDialogueLine(line);
-                    if (clean.length() >= 8) uniqueAll.add(clean);
+                    if (clean.length() >= 6) uniqueAll.add(clean);
                 }
             } catch (Exception ignored) {}
         }
@@ -207,22 +208,29 @@ public final class MimiChatClient implements ClientModInitializer {
 
         for (String line : uniqueAll) {
             String norm = normalize(line);
-            if (norm.contains("vong co") || norm.contains("bat tay") || norm.contains("phim k") || norm.contains("mo khoa")) continue;
+            if (norm.contains("vong co") || norm.contains("bat tay") || norm.contains("phim k")) continue;
             TOPIC_LINES.get(classifyTopic(norm)).add(line);
         }
     }
 
     private static String classifyTopic(String norm) {
         if (hasAny(norm, "chat go", "don go", "cay coi", "rung", "riu", "than cay", "van go")) return "WOOD";
-        if (hasAny(norm, "dao mo", "hang dong", "ham", "quang", "kim cuong", "sat", "than", "cup", "bong toi", "duoc")) return "MINE";
-        if (hasAny(norm, "di san", "thit", "thuc an", "do an", "doi bung", "banh mi", "tao")) return "FOOD";
-        if (hasAny(norm, "cau ca", "can cau", "con ca", "bo song", "ho nuoc")) return "FISH";
-        if (hasAny(norm, "trong trot", "lam ruong", "lua mi", "hat giong", "thu hoach", "cuoc", "vuon")) return "FARM";
-        if (hasAny(norm, "chan nuoi", "con lon", "con bo", "con cuu", "con ga", "cho an")) return "BREED";
-        if (hasAny(norm, "xay dung", "xay nha", "gach da", "cong trinh", "mai nha")) return "BUILD";
-        if (hasAny(norm, "bao ve", "quai vat", "chien dau", "danh nhau", "kiem", "cung")) return "GUARD";
-        if (hasAny(norm, "nau an", "nuong thit", "lo nung", "bep lua", "chin")) return "COOK";
+        if (hasAny(norm, "dao mo", "hang dong", "thit nguoi", "quang", "kim cuong", "sat", "han", "coc", "bong toi", "duoc")) return "MINE";
+        if (hasAny(norm, "di san", "thit", "thuc an", "thien nhien", "dap", "banh mi", "tao", "doi bung", "no")) return "FOOD";
+        if (hasAny(norm, "cau ca", "co the gay ra", "voi ca", "bai hat ho", "ho nuoc", "song", "bien")) return "FISH";
+        if (hasAny(norm, "trong trot", "lam ruong", "lua mi", "hat giong", "thu hoach", "cuoc", "vuon", "hoa")) return "FARM";
+        if (hasAny(norm, "chan nuoi", "con lon", "con bo", "con cuu", "con ga", "cho an", "thu cung")) return "BREED";
+        if (hasAny(norm, "xay dung", "xay nha", "gach da", "cong trinh", "mai nha", "tuong", "cua")) return "BUILD";
+        if (hasAny(norm, "bao ve", "quai vat", "chien dau", "dau nhau", "kiem", "cung", "zombie", "creeper", "skeleton")) return "MONSTER";
+        if (hasAny(norm, "nau an", "nuong thit", "lo nung", "bep lua", "cam")) return "COOK";
         if (hasAny(norm, "ve nha", "can nha", "giuong", "nghi ngoi", "ngu")) return "HOME";
+        if (hasAny(norm, "xin chao", "chao buoi", "gap lai", "tam biet", "hen gap")) return "GREETING";
+        if (hasAny(norm, "buon", "vui", "met", "so hai", "co don", "cam giac", "tam su", "nho", "thich")) return "FEELING";
+        if (hasAny(norm, "dua", "cuoi", "hai huoc", "ngoc", "luoi", "tro choi")) return "JOKE";
+        if (hasAny(norm, "mua", "nang", "troi", "dem", "sang", "toi", "lanh", "nong", "gio")) return "WEATHER";
+        if (hasAny(norm, "gioi", "tuyet", "cam on", "ban than", "tot bung", "giup do", "yeu quy")) return "PRAISE";
+        if (hasAny(norm, "lang", "the gioi", "phieu luu", "kham pha", "duong di", "phuong huong")) return "WORLD";
+        if (hasAny(norm, "tai sao", "la gi", "nhu the nao", "o dau", "khi nao", "co biet")) return "QUESTION";
         return "CHAT";
     }
 
@@ -321,10 +329,23 @@ public final class MimiChatClient implements ClientModInitializer {
             triggerTask(buddy, name, "stay");
             return pick("Rõ rồi! Mình sẽ đứng yên ở đây chờ bạn quay lại!", "Ok, mình không chạy lung tung đâu!");
         }
-        if (hasPhrase(rest, "di choi", "dao choi", "tim lang", "kham pha", "phieu luu", "di tim")) {
-            triggerTask(buddy, name, "follow");
-            return pick("Đi luôn! Bạn dẫn đường đi, mình đi theo bạn tìm làng với khám phá cùng nhé!", "Nghe hấp dẫn quá, tụi mình lên đường phiêu lưu thôi nào!");
+                if (hasPhrase(rest, "tim lang", "dan di lang", "ngoi lang", "village")) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new MimiChatMod.GuidePayload("village"));
+            return pick("Để mình dò xem quanh đây có ngôi làng nào không nhé!", "Chờ chút, mình đang ngửi hướng gió tìm làng gần nhất đây!");
         }
+        if (hasPhrase(rest, "tim ham mo", "tim mo", "mineshaft")) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new MimiChatMod.GuidePayload("mineshaft"));
+            return pick("Để mình dò xem bên dưới có hầm mỏ bỏ hoang nào không nhé!");
+        }
+        if (hasPhrase(rest, "di phieu luu", "kham pha", "dan duong", "dan di tim", "dan minh di", "di choi", "dao choi")) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new MimiChatMod.GuidePayload("explore"));
+            return pick("Đi thôi! Để mình chạy trước dẫn đường cho bạn khám phá vùng đất mới nhé!");
+        }
+        if (hasPhrase(rest, "dung dan", "ngung dan", "thoi khong tim nua")) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new MimiChatMod.GuidePayload("stop"));
+            return pick("Ok, mình dừng dẫn đường tại đây nhé!");
+        }
+
         if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
             triggerTask(buddy, name, "follow");
             return pick("Tuân lệnh! Mình đi theo bạn ngay đây!", "Ok luôn, mình bám sát bạn liền nè!");
@@ -385,7 +406,7 @@ public final class MimiChatClient implements ClientModInitializer {
                 bestMatches.add(line);
             }
         }
-             if (!bestMatches.isEmpty() && maxScore >= 4) return bestMatches.get(ThreadLocalRandom.current().nextInt(bestMatches.size()));
+             if (!bestMatches.isEmpty() && maxScore >= 2) return bestMatches.get(ThreadLocalRandom.current().nextInt(bestMatches.size()));
              return null;
 
 
