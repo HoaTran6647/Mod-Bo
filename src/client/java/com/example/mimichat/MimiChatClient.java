@@ -59,10 +59,10 @@ public final class MimiChatClient implements ClientModInitializer {
             }
         }
         // Cảm biến chủ động: Thấy chủ nhân đập gỗ là Borya tự chạy lại phụ một tay
-        if (client.player != null && client.world != null && actionStage == 0
-                && client.player.handSwinging
-                && client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
-                && client.world.getBlockState(hit.getBlockPos()).isIn(net.minecraft.registry.tag.BlockTags.LOGS)) {
+              if (client.player != null && client.world != null && actionStage == 0
+              && client.interactionManager != null && client.interactionManager.isBreakingBlock()
+              && client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
+              && client.world.getBlockState(hit.getBlockPos()).isIn(net.minecraft.registry.tag.BlockTags.LOGS)) {
             long now = System.currentTimeMillis();
             if (now - lastAutoHelpWoodTime > 15000) {
                 Box near = client.player.getBoundingBox().expand(14.0);
@@ -352,7 +352,9 @@ public final class MimiChatClient implements ClientModInitializer {
             if ("wood".equals(action) && !BoryaConditionChecker.hasAxe(buddy)) return fallbackAccept;
             String contextualLine = findBestLoreLine(topic, rest);
             return contextualLine != null ? contextualLine : fallbackAccept;
-        }
+        } 
+      lastAutoHelpWoodTime = System.currentTimeMillis();
+
         return fallbackRefuse;
     }
 
