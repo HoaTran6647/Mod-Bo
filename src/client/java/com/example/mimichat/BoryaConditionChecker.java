@@ -39,11 +39,14 @@ public final class BoryaConditionChecker {
                     yield "Túi đồ của mình chật cứng rồi, không chứa thêm quặng được nữa đâu!";
                 yield null;
             }
-            case "wood" -> {
+                        case "wood" -> {
+                if (!hasTool(living, buddy, "axe"))
+                    yield "Mình chưa có rìu chặt cây! Bạn nhớ mở khóa bậc dùng rìu trong bảng Borya (Боря - phím K) rồi đưa rìu cho mình nhé!";
                 if (isInvFull(buddy))
                     yield "Túi đồ của mình đầy rồi, bạn lấy bớt đồ ra rồi mình đi chặt gỗ tiếp cho!";
                 yield null;
-            }
+                        }
+                
             case "fish" -> {
                 if (!hasTool(living, buddy, "rod"))
                     yield "Mình chưa có cần câu cá! Bạn nhớ mở khóa kỹ năng Câu cá trong bảng Borya (Боря - phím K) rồi đưa cần câu cho mình nhé!";
