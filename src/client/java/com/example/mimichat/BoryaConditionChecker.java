@@ -124,7 +124,7 @@ public final class BoryaConditionChecker {
     private static boolean hasTool(LivingEntity l, Entity b, String type) {
         if (match(l.getStackInHand(Hand.MAIN_HAND), type) || match(l.getStackInHand(Hand.OFF_HAND), type)) return true;
         Inventory inv = getInv(b);
-        if (inv == null) return true;
+        if (inv == null || inv.isEmpty()) return true;
         for (int i = 0; i < inv.size(); i++) if (match(inv.getStack(i), type)) return true;
         return false;
     }
