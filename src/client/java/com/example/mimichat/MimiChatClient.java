@@ -52,12 +52,6 @@ public final class MimiChatClient implements ClientModInitializer {
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
         try {
             if (actionStage == 1) {
-                // 1. Gửi gói WheelAsk(Long.MIN_VALUE) để đánh thức luồng nhận lệnh của Borya
-                Class<?> wheelAskClass = Class.forName("net.donila.friend.wheel.WheelAsk");
-                Object askPayload = wheelAskClass.getConstructor(long.class).newInstance(Long.MIN_VALUE);
-                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
-                        (net.minecraft.network.packet.CustomPayload) askPayload
-                );
 
                 // 2. Xác định chính xác chuỗi ID tiếng Nga của WheelPick
                 String pickId = switch (pendingSubAction) {
