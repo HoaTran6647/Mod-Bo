@@ -48,7 +48,8 @@ public final class MimiChatClient implements ClientModInitializer {
 
         
 
-                private static int suppressWheelTicks = 0;
+                    private static int suppressWheelTicks = 0;
+    private static long lastAutoHelpWoodTime = 0;
 
     private static void onClientTick(MinecraftClient client) {
         if (suppressWheelTicks > 0) {
@@ -57,6 +58,24 @@ public final class MimiChatClient implements ClientModInitializer {
                 client.setScreen(null);
             }
         }
+        // Cảm biến chủ động: Thấy chủ nhân đập gỗ là Borya tự chạy lại phụ một tay
+        if (client.player != null && client.world != null && actionStage == 0
+                && client.player.handSwinging
+                && client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
+                && client.world.getBlockState(hit.getBlockPos()).isIn(net.minecraft.registry.tag.BlockTags.LOGS)) {
+            long now = System.currentTimeMillis();
+            if (now - lastAutoHelpWoodTime > 15000) {
+                Box near = client.player.getBoundingBox().expand(14.0);
+                client.world.getOtherEntities(client.player, near, e -> e.isAlive() && e.getClass().getSimpleName().equals("BoryaEntity"))
+                        .stream().findFirst().ifPresent(buddy -> {
+                            lastAutoHelpWoodTime = now;
+                            String name = buddy.hasCustomName() ? buddy.getCustomName().getString() : buddy.getName().getString();
+                            showInWorldSpeech(client, buddy, name, "Thấy bạn đang chặt cây kìa, để mình chạy lại phụ một tay nhé!");
+                            triggerTask(buddy, name, "wood");
+                        });
+            }
+        }
+
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
         try {
             if (actionStage == 1) {
