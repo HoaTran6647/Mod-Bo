@@ -27,7 +27,7 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
-public final class MimiChatClient implements ClientModInitializer {
+public final class MimiChatClient implements ClientModInitializer, net.fabricmc.api.ModInitializer {
     private static final double RANGE = 32.0;
     private static final Map<String, List<String>> TOPIC_LINES = new HashMap<>();
     private static final Set<String> STOP_WORDS = Set.of(
