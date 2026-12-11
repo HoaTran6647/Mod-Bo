@@ -46,7 +46,7 @@ public final class MimiChatClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(MimiChatClient::onClientTick);
     }
 
-            }
+        
 
         private static void onClientTick(MinecraftClient client) {
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
