@@ -46,179 +46,54 @@ public final class MimiChatClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(MimiChatClient::onClientTick);
     }
 
+            }
+
         private static void onClientTick(MinecraftClient client) {
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
         try {
             if (actionStage == 1) {
-                // Gửi thẳng gói tin WheelAsk (mcfriend:wheel_ask) về server của Borya
+                // 1. Gửi gói WheelAsk(Long.MIN_VALUE) để đánh thức luồng nhận lệnh của Borya
                 Class<?> wheelAskClass = Class.forName("net.donila.friend.wheel.WheelAsk");
-                Object payload = wheelAskClass.getConstructor(long.class).newInstance(Long.MIN_VALUE);
+                Object askPayload = wheelAskClass.getConstructor(long.class).newInstance(Long.MIN_VALUE);
                 net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
-                        (net.minecraft.network.packet.CustomPayload) payload
+                        (net.minecraft.network.packet.CustomPayload) askPayload
                 );
-                openWheelFor(client, pendingBuddy);
-                actionStage = 2;
-            } else if (actionStage == 2) {
-                Screen screen = client.currentScreen;
-                if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    // Gọi trực tiếp phương thức xác nhận lựa chọn bên trong WheelScreen thay vì giả lập phím
-                    if (triggerWheelByReflection(screen, pendingSubAction)) {
-                        actionStage = 4;
-                    } else {
-                        actionStage = 3;
-                    }
-                } else {
-                    actionStage = 0;
+
+                // 2. Xác định chính xác chuỗi ID tiếng Nga của WheelPick
+                String pickId = switch (pendingSubAction) {
+                    case "wood" -> "дерево:16"; // Chặt 16 khúc gỗ (từ Wheel.class dòng 1499)
+                    case "food" -> "еда";       // Tìm thức ăn
+                    case "fish" -> "рыба";      // Câu cá
+                    case "mine" -> "шахта";     // Đi đào mỏ
+                    case "farm" -> "урожай";    // Thu hoạch / làm ruộng
+                    case "home" -> "домой";     // Về nhà (dòng 400)
+                    case "stay" -> "не_ходи";   // Đứng yên (dòng 463)
+                    case "follow" -> "иди_за_мной";
+                    default -> "";
+                };
+
+                // 3. Bắn thẳng gói tin WheelPick(pickId, Long.MIN_VALUE) về server!
+                if (!pickId.isEmpty()) {
+                    Class<?> wheelPickClass = Class.forName("net.donila.friend.wheel.WheelPick");
+                    Object pickPayload = wheelPickClass.getConstructor(String.class, long.class)
+                            .newInstance(pickId, Long.MIN_VALUE);
+                    net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+                            (net.minecraft.network.packet.CustomPayload) pickPayload
+                    );
                 }
-            } else if (actionStage == 3) {
-                Screen screen = client.currentScreen;
-                if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    triggerWheelSubMenuByReflection(screen, pendingSubAction);
-                }
-                actionStage = 4;
-            } else if (actionStage == 4) {
-                if (client.currentScreen != null && client.currentScreen.getClass().getSimpleName().contains("Wheel")) {
-                    client.setScreen(null);
-                }
-                pendingBuddy = null;
-                pendingSubAction = null;
-                actionStage = 0;
             }
-        } catch (Exception e) {
-            actionStage = 0;
+        } catch (Exception ignored) {
+        } finally {
             pendingBuddy = null;
+            pendingSubAction = null;
+            actionStage = 0;
         }
     }
 
-    private static boolean triggerWheelByReflection(Screen screen, String action) {
-        String target = switch (action) {
-            case "follow" -> "следовать";
-            case "stay" -> "ждать";
-            case "call" -> "позвать";
-            default -> "просьбы";
-        };
-        return clickSliceInternal(screen, target);
-    }
-
-    private static void triggerWheelSubMenuByReflection(Screen screen, String action) {
-        String target = switch (action) {
-            case "wood" -> "дерев";
-            case "food" -> "ед";
-            case "fish" -> "рыб";
-            case "mine" -> "шахт";
-            case "farm" -> "урожай";
-            default -> "";
-        };
-        if (!target.isEmpty()) clickSliceInternal(screen, target);
-    }
-
-    private static boolean clickSliceInternal(Screen screen, String keyword) {
-        try {
-            // Tìm danh sách các lát cắt (slices) trong WheelScreen và kích hoạt trực tiếp action của lát cắt khớp từ khóa
-            for (Field f : screen.getClass().getDeclaredFields()) {
-                f.setAccessible(true);
-                Object val = f.get(screen);
-                if (val instanceof List<?> list && !list.isEmpty()) {
-                    for (int i = 0; i < list.size(); i++) {
-                        Object item = list.get(i);
-                        if (item != null && item.toString().toLowerCase(Locale.ROOT).contains(keyword)) {
-                            // Gán chỉ số đang chọn (selectedIndex) = i và gọi hàm confirm() của WheelScreen
-                            for (Field idxField : screen.getClass().getDeclaredFields()) {
-                                if (idxField.getType() == int.class) {
-                                    idxField.setAccessible(true);
-                                    idxField.setInt(screen, i);
-                                }
-                            }
-                            for (var m : screen.getClass().getDeclaredMethods()) {
-                                if (m.getParameterCount() == 0 && m.getReturnType() == void.class
-                                        && !m.getName().equals("close") && !m.getName().equals("init") && !m.getName().equals("tick")) {
-                                    m.setAccessible(true);
-                                    m.invoke(screen);
-                                    return true;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-        return false;
     }
 
 
 
-    private static void openWheelFor(MinecraftClient client, Entity buddy) throws Exception {
-        Class<?> wheelClass = Class.forName("net.donila.friend.client.wheel.WheelScreen");
-        for (Constructor<?> ctor : wheelClass.getDeclaredConstructors()) {
-            ctor.setAccessible(true);
-            Class<?>[] params = ctor.getParameterTypes();
-            if (params.length == 1) {
-                if (params[0].isInstance(buddy)) {
-                    client.setScreen((Screen) ctor.newInstance(buddy));
-                    return;
-                } else if (params[0] == int.class) {
-                    client.setScreen((Screen) ctor.newInstance(buddy.getId()));
-                    return;
-                }
-            }
-        }
-    }
-
-    private static boolean clickWheelSlice(Screen screen, String... keywords) {
-        for (Element child : screen.children()) {
-            if (child instanceof ClickableWidget widget && widget.active) {
-                String label = widget.getMessage().getString().toLowerCase(Locale.ROOT);
-                for (String kw : keywords) {
-                    if (label.contains(kw.toLowerCase(Locale.ROOT))) {
-                        widget.onClick(widget.getX() + 2, widget.getY() + 2);
-                        return true;
-                    }
-                }
-            }
-        }
-        double cx = screen.width / 2.0, cy = screen.height / 2.0, radius = 65.0;
-        for (int i = 0; i < 24; i++) {
-            double angle = (2.0 * Math.PI * i) / 24.0;
-            double mx = cx + radius * Math.cos(angle), my = cy + radius * Math.sin(angle);
-            screen.mouseMoved(mx, my);
-            String hoveredText = extractHoveredWheelText(screen).toLowerCase(Locale.ROOT);
-            if (!hoveredText.isEmpty() && !hoveredText.contains("khóa") && !hoveredText.contains("locked") && !hoveredText.contains("заблок")) {
-                for (String kw : keywords) {
-                    if (hoveredText.contains(kw.toLowerCase(Locale.ROOT))) {
-                        screen.mouseClicked(mx, my, 0);
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    private static String extractHoveredWheelText(Screen screen) {
-        StringBuilder sb = new StringBuilder();
-        try {
-            List<?> items = null;
-            int hoveredIdx = -1;
-            for (Field f : screen.getClass().getDeclaredFields()) {
-                f.setAccessible(true);
-                Object val = f.get(screen);
-                if (val instanceof List<?> list && !list.isEmpty()) items = list;
-                else if (val instanceof Integer idx && idx >= 0) hoveredIdx = idx;
-                else if (val instanceof Text t) sb.append(t.getString()).append(' ');
-                else if (val instanceof String s) sb.append(s).append(' ');
-            }
-            if (items != null && hoveredIdx >= 0 && hoveredIdx < items.size() && items.get(hoveredIdx) != null) {
-                Object entry = items.get(hoveredIdx);
-                sb.append(entry).append(' ');
-                for (Field ef : entry.getClass().getDeclaredFields()) {
-                    ef.setAccessible(true);
-                    Object ev = ef.get(entry);
-                    if (ev instanceof Text t) sb.append(t.getString()).append(' ');
-                    else if (ev instanceof String s) sb.append(s).append(' ');
-                }
-            }
-        } catch (Exception ignored) {}
-        return sb.toString();
     }
     private static void showInWorldSpeech(MinecraftClient client, Entity buddy, String name, String message) {
         boolean injected = false;
