@@ -48,25 +48,29 @@ public final class MimiChatClient implements ClientModInitializer {
 
         
 
-        private static void onClientTick(MinecraftClient client) {
+            private static void onClientTick(MinecraftClient client) {
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
         try {
             if (actionStage == 1) {
+                // 1. Mở phiên WheelAsk trên server để server cho phép nhận lệnh
+                Class<?> wheelAskClass = Class.forName("net.donila.friend.wheel.WheelAsk");
+                Object askPayload = wheelAskClass.getConstructor(long.class).newInstance(Long.MIN_VALUE);
+                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+                        (net.minecraft.network.packet.CustomPayload) askPayload
+                );
 
-                // 2. Xác định chính xác chuỗi ID tiếng Nga của WheelPick
+                // 2. Bắn thẳng lệnh WheelPick
                 String pickId = switch (pendingSubAction) {
-                    case "wood" -> "дерево:16"; // Chặt 16 khúc gỗ (từ Wheel.class dòng 1499)
-                    case "food" -> "еда";       // Tìm thức ăn
-                    case "fish" -> "рыба";      // Câu cá
-                    case "mine" -> "шахта";     // Đi đào mỏ
-                    case "farm" -> "урожай";    // Thu hoạch / làm ruộng
-                    case "home" -> "домой";     // Về nhà (dòng 400)
-                    case "stay" -> "не_ходи";   // Đứng yên (dòng 463)
+                    case "wood" -> "дерево:16";
+                    case "food" -> "еда";
+                    case "fish" -> "рыба";
+                    case "mine" -> "шахта";
+                    case "farm" -> "урожай";
+                    case "home" -> "домой";
+                    case "stay" -> "не_ходи";
                     case "follow" -> "иди_за_мной";
                     default -> "";
                 };
-
-                // 3. Bắn thẳng gói tin WheelPick(pickId, Long.MIN_VALUE) về server!
                 if (!pickId.isEmpty()) {
                     Class<?> wheelPickClass = Class.forName("net.donila.friend.wheel.WheelPick");
                     Object pickPayload = wheelPickClass.getConstructor(String.class, long.class)
@@ -75,9 +79,17 @@ public final class MimiChatClient implements ClientModInitializer {
                             (net.minecraft.network.packet.CustomPayload) pickPayload
                     );
                 }
+                actionStage = 2;
+            } else if (actionStage == 2) {
+                // Tự động đóng màn hình Wheel nếu server gửi phản hồi mở giao diện về
+                if (client.currentScreen != null && client.currentScreen.getClass().getSimpleName().contains("Wheel")) {
+                    client.setScreen(null);
+                }
+                pendingBuddy = null;
+                pendingSubAction = null;
+                actionStage = 0;
             }
-        } catch (Exception ignored) {
-        } finally {
+        } catch (Exception e) {
             pendingBuddy = null;
             pendingSubAction = null;
             actionStage = 0;
