@@ -47,54 +47,34 @@ public final class MimiChatClient implements ClientModInitializer {
     }
 
     private static void onClientTick(MinecraftClient client) {
+        private static void onClientTick(MinecraftClient client) {
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
         try {
-                                    if (actionStage == 1) {
+            if (actionStage == 1) {
+                // Gửi thẳng gói tin WheelAsk (mcfriend:wheel_ask) về server của Borya
+                Class<?> wheelAskClass = Class.forName("net.donila.friend.wheel.WheelAsk");
+                Object payload = wheelAskClass.getConstructor(long.class).newInstance(Long.MIN_VALUE);
+                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+                        (net.minecraft.network.packet.CustomPayload) payload
+                );
                 openWheelFor(client, pendingBuddy);
                 actionStage = 2;
             } else if (actionStage == 2) {
                 Screen screen = client.currentScreen;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    if ("follow".equals(pendingSubAction)) {
-                        selectWheelOptionByKey(client, screen, "следовать", "đi theo", "follow");
-                        actionStage = 4;
-                    } else if ("stay".equals(pendingSubAction)) {
-                        selectWheelOptionByKey(client, screen, "ждать", "стой", "đứng yên", "chờ", "stay");
-                        actionStage = 4;
-                    } else if ("call".equals(pendingSubAction)) {
-                        selectWheelOptionByKey(client, screen, "позвать", "lại đây", "call");
+                    // Gọi trực tiếp phương thức xác nhận lựa chọn bên trong WheelScreen thay vì giả lập phím
+                    if (triggerWheelByReflection(screen, pendingSubAction)) {
                         actionStage = 4;
                     } else {
-                        if (selectWheelOptionByKey(client, screen, "просьбы", "попросить", "yêu cầu", "ask")) {
-                            actionStage = 3;
-                        } else {
-                            actionStage = 4;
-                        }
+                        actionStage = 3;
                     }
                 } else {
                     actionStage = 0;
                 }
             } else if (actionStage == 3) {
                 Screen screen = client.currentScreen;
-                boolean clicked = false;
                 if (screen != null && screen.getClass().getSimpleName().contains("Wheel")) {
-                    clicked = switch (pendingSubAction) {
-                        case "wood" -> selectWheelOptionByKey(client, screen, "добудь", "дерев", "руб", "gỗ", "wood");
-                        case "food" -> selectWheelOptionByKey(client, screen, "ед", "охот", "thức ăn", "săn", "food");
-                        case "fish" -> selectWheelOptionByKey(client, screen, "рыб", "cá", "fish");
-                        case "mine" -> selectWheelOptionByKey(client, screen, "шахт", "руду", "mỏ", "mine");
-                        case "farm" -> selectWheelOptionByKey(client, screen, "урожай", "садов", "огород", "trồng", "ruộng", "farm");
-                        case "breed" -> selectWheelOptionByKey(client, screen, "животн", "корм", "chăn nuôi", "breed");
-                        case "build" -> selectWheelOptionByKey(client, screen, "строит", "xây", "build");
-                        case "guard" -> selectWheelOptionByKey(client, screen, "защищ", "бой", "bảo vệ", "guard");
-                        case "cook" -> selectWheelOptionByKey(client, screen, "готов", "жар", "nấu", "cook");
-                        case "home" -> selectWheelOptionByKey(client, screen, "домой", "дом", "nhà", "home");
-                        case "store" -> selectWheelOptionByKey(client, screen, "сундук", "слож", "rương", "cất", "store");
-                        default -> false;
-                    };
-                }
-                if (!clicked) {
-                    showInWorldSpeech(client, pendingBuddy, pendingBuddyName, "Yêu cầu này chưa mở khóa trong bảng kỹ năng (phím K) đâu, bạn nâng cấp giúp mình trước nhé!");
+                    triggerWheelSubMenuByReflection(screen, pendingSubAction);
                 }
                 actionStage = 4;
             } else if (actionStage == 4) {
@@ -111,19 +91,52 @@ public final class MimiChatClient implements ClientModInitializer {
         }
     }
 
-    private static boolean selectWheelOptionByKey(MinecraftClient client, Screen screen, String... keywords) {
+    private static boolean triggerWheelByReflection(Screen screen, String action) {
+        String target = switch (action) {
+            case "follow" -> "следовать";
+            case "stay" -> "ждать";
+            case "call" -> "позвать";
+            default -> "просьбы";
+        };
+        return clickSliceInternal(screen, target);
+    }
+
+    private static void triggerWheelSubMenuByReflection(Screen screen, String action) {
+        String target = switch (action) {
+            case "wood" -> "дерев";
+            case "food" -> "ед";
+            case "fish" -> "рыб";
+            case "mine" -> "шахт";
+            case "farm" -> "урожай";
+            default -> "";
+        };
+        if (!target.isEmpty()) clickSliceInternal(screen, target);
+    }
+
+    private static boolean clickSliceInternal(Screen screen, String keyword) {
         try {
+            // Tìm danh sách các lát cắt (slices) trong WheelScreen và kích hoạt trực tiếp action của lát cắt khớp từ khóa
             for (Field f : screen.getClass().getDeclaredFields()) {
                 f.setAccessible(true);
                 Object val = f.get(screen);
                 if (val instanceof List<?> list && !list.isEmpty()) {
-                    for (int i = 0; i < list.size() && i < 9; i++) {
-                        String entryText = readAllTextFromObject(list.get(i)).toLowerCase(Locale.ROOT);
-                        for (String kw : keywords) {
-                            if (entryText.contains(kw.toLowerCase(Locale.ROOT))) {
-                                pressRealKey(client, 49 + i); // Tự bấm đúng phím số (1 -> 49, 2 -> 50, ..., 5 -> 53)
-                                pressRealKey(client, 257);    // Bấm Enter xác nhận
-                                return true;
+                    for (int i = 0; i < list.size(); i++) {
+                        Object item = list.get(i);
+                        if (item != null && item.toString().toLowerCase(Locale.ROOT).contains(keyword)) {
+                            // Gán chỉ số đang chọn (selectedIndex) = i và gọi hàm confirm() của WheelScreen
+                            for (Field idxField : screen.getClass().getDeclaredFields()) {
+                                if (idxField.getType() == int.class) {
+                                    idxField.setAccessible(true);
+                                    idxField.setInt(screen, i);
+                                }
+                            }
+                            for (var m : screen.getClass().getDeclaredMethods()) {
+                                if (m.getParameterCount() == 0 && m.getReturnType() == void.class
+                                        && !m.getName().equals("close") && !m.getName().equals("init") && !m.getName().equals("tick")) {
+                                    m.setAccessible(true);
+                                    m.invoke(screen);
+                                    return true;
+                                }
                             }
                         }
                     }
@@ -133,25 +146,6 @@ public final class MimiChatClient implements ClientModInitializer {
         return false;
     }
 
-    private static String readAllTextFromObject(Object obj) {
-        if (obj == null) return "";
-        StringBuilder sb = new StringBuilder(obj.toString()).append(' ');
-        try {
-            for (Field f : obj.getClass().getDeclaredFields()) {
-                f.setAccessible(true);
-                Object v = f.get(obj);
-                if (v instanceof Text t) sb.append(t.getString()).append(' ');
-                else if (v instanceof String s) sb.append(s).append(' ');
-            }
-        } catch (Exception ignored) {}
-        return sb.toString();
-    }
-
-    private static void pressRealKey(MinecraftClient client, int keyCode) {
-        long window = client.getWindow().getHandle();
-        client.keyboard.onKey(window, keyCode, 0, 1, 0);
-        client.keyboard.onKey(window, keyCode, 0, 0, 0);
-    }
 
 
     private static void openWheelFor(MinecraftClient client, Entity buddy) throws Exception {
