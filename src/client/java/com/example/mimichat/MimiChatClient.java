@@ -48,18 +48,27 @@ public final class MimiChatClient implements ClientModInitializer {
 
         
 
-            private static void onClientTick(MinecraftClient client) {
+                private static int suppressWheelTicks = 0;
+
+    private static void onClientTick(MinecraftClient client) {
+        if (suppressWheelTicks > 0) {
+            suppressWheelTicks--;
+            if (client.currentScreen != null && client.currentScreen.getClass().getSimpleName().contains("Wheel")) {
+                client.setScreen(null);
+            }
+        }
         if (actionStage == 0 || pendingBuddy == null || client.player == null) return;
         try {
             if (actionStage == 1) {
-                // 1. Mở phiên WheelAsk trên server để server cho phép nhận lệnh
+                suppressWheelTicks = 20; // Chặn tuyệt đối bảng Wheel trong 1 giây sau khi chat lệnh
                 Class<?> wheelAskClass = Class.forName("net.donila.friend.wheel.WheelAsk");
                 Object askPayload = wheelAskClass.getConstructor(long.class).newInstance(Long.MIN_VALUE);
                 net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
                         (net.minecraft.network.packet.CustomPayload) askPayload
                 );
-
-                                 String pickId = switch (pendingSubAction) {
+                actionStage = 2; // Đợi 1 tick cho Server mở phiên WheelAsk xong mới bắn WheelPick
+            } else if (actionStage == 2) {
+                String pickId = switch (pendingSubAction) {
                     case "wood" -> "дерево";
                     case "food" -> "еда";
                     case "fish" -> "рыба";
@@ -75,7 +84,6 @@ public final class MimiChatClient implements ClientModInitializer {
                     case "follow" -> "иди_за_мной";
                     default -> "";
                 };
-
                 if (!pickId.isEmpty()) {
                     Class<?> wheelPickClass = Class.forName("net.donila.friend.wheel.WheelPick");
                     Object pickPayload = wheelPickClass.getConstructor(String.class, long.class)
@@ -83,12 +91,6 @@ public final class MimiChatClient implements ClientModInitializer {
                     net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
                             (net.minecraft.network.packet.CustomPayload) pickPayload
                     );
-                }
-                actionStage = 2;
-            } else if (actionStage == 2) {
-                // Tự động đóng màn hình Wheel nếu server gửi phản hồi mở giao diện về
-                if (client.currentScreen != null && client.currentScreen.getClass().getSimpleName().contains("Wheel")) {
-                    client.setScreen(null);
                 }
                 pendingBuddy = null;
                 pendingSubAction = null;
@@ -100,6 +102,7 @@ public final class MimiChatClient implements ClientModInitializer {
             actionStage = 0;
         }
     }
+
 
     
 
