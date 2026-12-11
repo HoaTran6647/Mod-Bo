@@ -1,11 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "mimichat",
-  "version": "1.0.2",
-  "name": "Mimi Chat - Borya Addon",
-  "description": "Tro chuyen va ra lenh cho Borya/Mimi",
-  "environment": "client",
+  "version": "1.1.0",
+  "name": "Mimi Chat - Borya AI & Dẫn Đường",
+  "description": "Trò chuyện thông minh từ 8120 câu thoại gốc và dẫn đường phiêu lưu cùng Borya.",
+  "environment": "*",
   "entrypoints": {
+    "main": [
+      "com.example.mimichat.MimiChatMod"
+    ],
     "client": [
       "com.example.mimichat.MimiChatClient"
     ]
@@ -18,4 +21,3 @@
     "mcfriend": "*"
   }
 }
-
