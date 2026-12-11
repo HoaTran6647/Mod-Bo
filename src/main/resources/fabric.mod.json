@@ -7,7 +7,7 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "com.example.mimichat.MimiChatMod"
+      "com.example.mimichat.MimiChatClient"
     ],
     "client": [
       "com.example.mimichat.MimiChatClient"
