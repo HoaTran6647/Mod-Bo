@@ -90,11 +90,11 @@ public final class MimiChatClient implements ClientModInitializer {
         }
     }
 
-    }
+    
 
 
 
-    }
+    
     private static void showInWorldSpeech(MinecraftClient client, Entity buddy, String name, String message) {
         boolean injected = false;
         try {
