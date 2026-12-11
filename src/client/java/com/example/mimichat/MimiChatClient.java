@@ -59,18 +59,23 @@ public final class MimiChatClient implements ClientModInitializer {
                         (net.minecraft.network.packet.CustomPayload) askPayload
                 );
 
-                // 2. Bắn thẳng lệnh WheelPick
-                String pickId = switch (pendingSubAction) {
-                    case "wood" -> "дерево:16";
+                                 String pickId = switch (pendingSubAction) {
+                    case "wood" -> "дерево";
                     case "food" -> "еда";
                     case "fish" -> "рыба";
                     case "mine" -> "шахта";
                     case "farm" -> "урожай";
+                    case "breed" -> "животные";
+                    case "build" -> "строить";
+                    case "cook" -> "готовить";
+                    case "guard" -> "защищать";
+                    case "store" -> "сундук";
                     case "home" -> "домой";
                     case "stay" -> "не_ходи";
                     case "follow" -> "иди_за_мной";
                     default -> "";
                 };
+
                 if (!pickId.isEmpty()) {
                     Class<?> wheelPickClass = Class.forName("net.donila.friend.wheel.WheelPick");
                     Object pickPayload = wheelPickClass.getConstructor(String.class, long.class)
