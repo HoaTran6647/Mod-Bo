@@ -448,8 +448,12 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         Entity buddy = target.get();
         String name = buddy.hasCustomName() ? buddy.getCustomName().getString() : buddy.getName().getString();
         String answer = handleCommandAndReply(buddy, trimmed, name);
-        showInWorldSpeech(client, buddy, name, answer);
-        return false;
+        if (answer != null) {
+    showInWorldSpeech(client, buddy, name, answer);
+    return false;
+}
+    return true;
+
     }
 
     private static Optional<Entity> findAddressedCompanion(MinecraftClient client, String message) {
@@ -541,7 +545,8 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         String loreReply = findBestLoreLine(classifyTopic(rest), rest);
         if (loreReply != null) return loreReply;
 
-        return pick("Ừm ừm, mình đang chăm chú nghe bạn nói nè!", "Thú vị đấy, kể tiếp đi bạn!", "Mình hiểu ý bạn rồi nha!");
+        return null;
+
     }
 
     private static String executeTaskWithContext(Entity buddy, String name, String action, String topic, String rest, String fallbackAccept, String fallbackRefuse) {
