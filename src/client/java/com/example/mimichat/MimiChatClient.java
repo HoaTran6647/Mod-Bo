@@ -529,10 +529,12 @@ public final class MimiChatClient implements ClientModInitializer, net.fabricmc.
         }
 
 
-        if (hasPhrase(rest, "di theo", "theo minh", "di cung", "lai day")) {
+                if (hasPhrase(rest, "di theo", "theo toi", "theo minh", "di cung", "lai day", "bam theo", "qua day")) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new GuidePayload("stop"));
             triggerTask(buddy, name, "follow");
             return pick("Tuân lệnh! Mình đi theo bạn ngay đây!", "Ok luôn, mình bám sát bạn liền nè!");
         }
+
         if (hasPhrase(rest, "ve nha", "go home", "nghi ngoi")) {
             triggerTask(buddy, name, "home");
             return pick("Rõ rồi! Mình chạy về nhà nghỉ ngơi đây!", "Ok, mình về nhà trước nhé!");
